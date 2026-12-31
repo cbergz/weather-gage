@@ -61,13 +61,19 @@ Gold and experience open 42 things in the dockyard's Stores: hats, coats, blades
 | F | Go ashore, open a chest, use the wheel or guns |
 | B | Drop anchor |
 | V | Zoom in, and again to zoom out. Holding the right mouse button works too, at the wheel or the guns |
-| M | Chart |
+| M | Open or close the chart |
 | H | Harbour office or shipyard, at any port |
 | Enter | Chat (with friends) |
 | N | Microphone (with friends) |
-| Esc | Pause. With friends the sea carries on, and you can mute people here |
+| Esc | Pause or resume. With friends the sea carries on, and you can mute people here |
 
 You are at the wheel, the guns or the pump, never two at once. With friends aboard, one steers while others fire. Two can man the guns, one on each side. Alone at the guns, you have both sides. The rudder stays where you left it while you fire.
+
+**At the guns**, the sight names the active side, counts down the reload and tells you which way to aim if you reach the limit. A short tally shows hull and rigging hits. A ball can hit both. If the browser blocks mouse capture, drag to aim and click to fire.
+
+**On the chart**, blue squares mark the ends of piers and the wind arrow points downwind. A teal arrow shows your captain ashore or in the water. Follow the compass back to the pier with treasure. If you swim, get alongside your ship before pressing B or F to climb aboard with it.
+
+**In the pause menu**, open the controls guide, turn off camera shake or choose **Lower 3D resolution** to ease the load on your computer. The chart and text stay sharp. The game remembers both settings. Leaving the window pauses solo play.
 
 ### On foot
 
@@ -84,7 +90,7 @@ Press F to leave the wheel or land. To board another ship, jump. Your cutlass an
 
 - **Boarding**: come alongside, run at the rail and jump across. A running jump covers about 9 metres and rises about 2. To make it easier, come within 10 metres at close to her speed and press F: grapnels pull the two ships together. If her deck is higher than yours, you catch her side and climb. Beat her captain and she strikes her colours, and leaves 1.6 times as much gold as if you had sunk her. Merchants run, so slow them with chain shot first.
 - **Sniping**: with the rifle you can hit a captain on another ship, or on a beach, from your own deck. A shot to the body takes half of a healthy captain's health and a shot to the head more, so it takes two. Hulls, masts and rocks stop the ball, sails do not. If her captain falls with nobody else aboard, the ship is lost. A computer's ship taken this way leaves her usual gold, without the extra for boarding. Computer captains do not snipe.
-- **Overboard**: miss, or jump the rail, and you are in the water. B puts you back on your ship. You can also swim to a beach. A ship with nobody left aboard stops and waits. You cannot fight while swimming, and swimmers do not defend the hold.
+- **Overboard**: miss, or jump the rail, and you are in the water. B brings you back aboard. With treasure you must swim alongside first. You can also swim to a beach. A ship with nobody left aboard stops and waits. You cannot fight while swimming, and swimmers do not defend the hold.
 - **Ashore**: if an island's guard ship is still afloat, her captain guards the chest. Sink the ship first and the chest is free.
 - **Losing**: if nobody in your crew is left standing, the ship is lost. You are 15% poorer (8% in a race) and start again in a new ship of the same size at the edge of the chart, with your upgrades. Treasure you were carrying in a race is taken, or left floating. If a shipmate is still standing, you are back on your feet in 10 seconds.
 
