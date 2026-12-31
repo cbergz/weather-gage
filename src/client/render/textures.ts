@@ -65,6 +65,17 @@ export function sailTexture(color: string, emblem = 'none', pattern = '') {
   for (const y of [70, 140]) { g.fillStyle = shade(color, dark ? .1 : -.1); g.fillRect(0, y, 512, 8); g.strokeStyle = shade(color, dark ? .3 : -.35); g.lineWidth = 2; for (let x = 28; x < 512; x += 57) { g.beginPath(); g.moveTo(x, y + 4); g.lineTo(x + 3, y + 30); g.stroke(); } }
   g.strokeStyle = shade(color, dark ? .2 : -.25); g.lineWidth = 8; g.strokeRect(3, 3, 506, 506);
   if (emblem !== 'none') { g.save(); g.translate(256, 286); g.scale(3.5, 3.5); g.globalAlpha = .9; if (pattern) { g.globalAlpha = 1; g.fillStyle = dark ? '#1b1a24' : '#efe6d2'; g.beginPath(); g.arc(0, 0, 58, 0, 7); g.fill(); } drawEmblem(g, emblem, dark ? '#efe6d2' : '#2a2430', pattern ? (dark ? '#1b1a24' : '#efe6d2') : color); g.restore(); }
+  // Slight rounding between stitched panels, across the emblem as well.
+  for (let i = 0; i < 9; i++) {
+    const x = i * 57, panel = g.createLinearGradient(x, 0, x + 57, 0);
+    panel.addColorStop(0, 'rgba(47, 24, 10, .14)');
+    panel.addColorStop(.15, 'rgba(84, 46, 16, .04)');
+    panel.addColorStop(.62, 'rgba(255, 242, 202, .06)');
+    panel.addColorStop(.97, 'rgba(255, 242, 202, .01)');
+    panel.addColorStop(1, 'rgba(45, 26, 10, .14)');
+    g.fillStyle = panel;
+    g.fillRect(x, 0, 57, 512);
+  }
   const t = tex(c); t.flipY = false; return t; // the sails come out of Blender, and glTF counts from the top of a picture
 }
 

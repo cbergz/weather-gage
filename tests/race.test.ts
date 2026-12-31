@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { CREW_COLOURS, DEFAULT_LIVERY, ISLANDS, LAYOUT, MEND, PORTS, RACE, SHIPS, TRAFFIC, WORLD_RADIUS } from '../src/shared/content.ts';
 import { Room } from '../src/shared/room.ts';
 import type { RoomIn, RoomOut } from '../src/shared/room.ts';
-import { TERRAIN, groundHeight } from '../src/shared/terrain.ts';
+import { TERRAIN, groundHeight, islandById } from '../src/shared/terrain.ts';
 import type { GameEvent, ItemId, PlayerInput, Profile, Snapshot } from '../src/shared/types.ts';
 import { UNLOCKS, earned, newCareer, rankOf, unlock, xpFor } from '../src/shared/unlocks.ts';
 import { Packer, Unpacker } from '../src/shared/wire.ts';
 import { World, gunSide, idleInput, railOf } from '../src/shared/world.ts';
-import { leap } from './leap.ts';
+import { jumpToPier, leap } from './leap.ts';
 
 const profile = (name = 'Test', extra: Partial<Profile> = {}): Profile => ({ playerName: name, captain: 'nelson', ship: 'brig', livery: { ...DEFAULT_LIVERY.nelson, name: name + "'s ship" }, assist: true, ...extra });
 /** two crews: a and b together, c alone */
@@ -42,9 +42,9 @@ test('six crews are launched in deep water, clear of the pier and each other, ev
   }
 });
 test('the treasure exists once; banking it scores, gives up its power and leaves the sea empty for a while', () => {
-  const { w, p, ship, run, events } = race(); w.sight('sable'); const i = TERRAIN.find((t) => t.id === 'sable')!, s = ship('a'); s.x = i.dock[0] + 14; s.z = i.dock[1] + 6; run(.1); w.act('b', { type: 'use' }); assert.equal(p('b').station, 'ashore'); assert.equal(p('a').station, 'helm'); assert.equal(s.sheltered, s.grace > 0, 'a shipmate aboard means the ship can still be fought');
+  const { w, p, ship, run, events } = race(); w.sight('sable'); const i = TERRAIN.find((t) => t.id === 'sable')!, s = ship('a'); jumpToPier(w, 'b', i); assert.equal(p('b').station, 'ashore'); assert.equal(p('a').station, 'helm'); assert.equal(s.sheltered, s.grace > 0, 'a shipmate aboard means the ship can still be fought');
   [p('b').px, p('b').pz] = [i.treasure[0], i.treasure[1] + 2]; w.act('b', { type: 'use' }); assert.ok(p('a').progress.items.includes('keg'), 'the whole crew has it'); w.act('a', { type: 'tool', tool: 'keg' }); assert.equal(w.mines.length, 1);
-  assert.equal(w.stocked(p('c'), 'keg'), false, 'the chest is empty for everybody'); [p('b').px, p('b').pz] = i.dock; w.act('b', { type: 'use' }); assert.equal(p('b').station, 'deck', 'the wheel is taken, so back to the deck');
+  assert.equal(w.stocked(p('c'), 'keg'), false, 'the chest is empty for everybody'); [p('b').px, p('b').pz] = i.dock; w.act('b', { type: 'recall' }); assert.equal(p('b').station, 'deck', 'the wheel is taken, so back to the deck');
   const home = TERRAIN.find((t) => t.id === w.match!.treasures[0].ports[0])!; s.x = home.dock[0] + 40; s.z = home.dock[1]; s.speed = 0; s.anchored = true; s.sailTarget = 0; run(RACE.bankTime + .5); assert.equal(w.match!.treasures.length, 0); const c = w.crewOf('one')!; assert.equal(c.score, 1); assert.deepEqual(p('a').progress.items, []); assert.ok(types(events()).includes('banked')); w.act('a', { type: 'tool', tool: 'keg' }); assert.equal(w.mines.length, 1, 'no more kegs');
 });
 test('sailing off before the treasure is unloaded stops the banking', () => {
@@ -182,4 +182,57 @@ test('a room keeps strangers and nonsense out', () => {
 test('unlocks: rank and gold open them, and anything not earned is left on the shelf', () => {
   assert.equal(new Set(UNLOCKS.map((u) => u.slot + u.id)).size, UNLOCKS.length); assert.equal(rankOf(0), 1); assert.equal(rankOf(xpFor(5)), 5); assert.equal(rankOf(1e9), 15); const p = profile('T', { look: { hat: 'crown', coat: 'ivory', blade: '', pet: 'dodo' }, kit: 'flask' });
   const poor = earned(newCareer(), p); assert.deepEqual(poor.look, { hat: '', coat: '', blade: '', pet: '' }); assert.equal(poor.kit, ''); const rich = earned({ xp: xpFor(4), owned: ['hat:crown', 'kit:flask'] }, p); assert.equal(rich.look!.hat, 'crown'); assert.equal(rich.look!.coat, 'ivory', 'free at that rank'); assert.equal(rich.kit, 'flask'); assert.ok(unlock('kit', 'flask')!.text); assert.equal(Object.values(ISLANDS).filter((i) => i.item).length, 6);
+});
+
+test('wire deltas detect nested changes and round only to wire precision', () => {
+  const { w, ship, p } = race(), pk = new Packer();
+  const s = w.snapshot(), me = s.players.find((x) => x.id === p('a').id)!;
+  const boat = s.ships.find((x) => x.id === ship('a').id)!;
+  const first = pk.next(s);
+  boat.cooldowns.bell = .0001;
+  assert.deepEqual(pk.next(s).l, {});
+  boat.cooldowns.bell = .001;
+  me.progress.upgrades.copper++;
+  me.progress.items.push('keg');
+  const d = pk.next(s);
+  assert.deepEqual(d.l.ships, [{ id: boat.id, cooldowns: boat.cooldowns }]);
+  assert.equal((first.l.ships!.find((q) => q.id === boat.id)!.cooldowns as typeof boat.cooldowns).bell, 0);
+  assert.ok(d.l.players?.some((q) => q.id === me.id && q.progress));
+  assert.deepEqual(pk.next(s).l, {});
+  me.progress.items.length = 0;
+  assert.ok(pk.next(s).l.players?.some((q) => q.id === me.id && q.progress));
+});
+
+test('a captain trading ships cannot bring a shipmate and the treasure back from the beach', () => {
+  const { w, p, ship, run } = race();
+  const runner = p('b'), island = islandById('zephyr'), item = ISLANDS[island.id].item!;
+  w.sight(island.id);
+  Object.assign(runner, { station: 'ashore', island: island.id, px: island.treasure[0], pz: island.treasure[1] });
+  w.act('b', { type: 'use' });
+  assert.equal(runner.loot, item);
+  const port = islandById(w.match!.treasures[0].ports[0]);
+  Object.assign(ship('a'), { x: port.dock[0], z: port.dock[1] });
+  w.act('a', { type: 'refit', profile: profile('Ann', { ship: 'cutter' }) });
+  assert.equal(ship('a').cls, 'cutter');
+  assert.equal(runner.shipId, ship('a').id);
+  assert.equal(runner.station, 'ashore');
+  assert.equal(runner.island, island.id);
+  assert.equal(runner.loot, item);
+  run(RACE.bankTime + .5);
+  assert.equal(w.crewOf('one')!.score, 0);
+});
+
+test('the result stays final during the return to the lobby', () => {
+  const { w, ship, run, give } = race();
+  give('a', 'horn');
+  w.match!.left = .1;
+  run(.3);
+  assert.ok(w.match!.winner);
+  const result = structuredClone(w.match!.crews);
+  const boat = ship('a');
+  run(RACE.bankTime + .4);
+  w.act('a', { type: 'anchor' });
+  assert.deepEqual(w.match!.crews, result);
+  assert.equal(boat.anchored, true);
+  assert.equal(w.events.filter((e) => e.type === 'over').length, 1);
 });

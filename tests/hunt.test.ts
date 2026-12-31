@@ -1,3 +1,4 @@
+import { jumpToPier } from './leap.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AMMO, ARMS, DEFAULT_LIVERY, HEAL, ISLANDS, LAYOUT, PORTS, RACE, REFRESH, SHIPS, SHOULDER, prizeOf } from '../src/shared/content.ts';
@@ -13,9 +14,9 @@ function hunt(seed = 5, traffic = 0, extra: Partial<Profile> = {}) {
   const p = (id: string) => w.players.get(id)!, ship = (id: string) => w.ships.get(p(id).shipId)!, run = (sec: number) => { for (let k = 0; k < Math.round(sec * 30); k++) { w.step(); all.push(...w.events); w.events.length = 0; } };
   Object.assign(ship('a'), { x: 260, z: 60, grace: 0, anchored: true }); Object.assign(ship('c'), { x: -300, z: 40, grace: 0, anchored: true });
   /** ashore beside the chest, and it is opened */
-  const fetch = (id: string, n = 0) => { const i = islandById(w.match!.treasures[n].island), s = ship(id); Object.assign(s, { x: i.dock[0], z: i.dock[1], speed: 0, sail: 0, sailTarget: 0, anchored: true }); run(.1); w.act(id, { type: 'use' }); assert.equal(p(id).station, 'ashore'); [p(id).px, p(id).pz] = [i.treasure[0], i.treasure[1] + 2]; w.act(id, { type: 'use' }); return i; };
+  const fetch = (id: string, n = 0) => { const i = islandById(w.match!.treasures[n].island); jumpToPier(w, id, i); assert.equal(p(id).station, 'ashore'); [p(id).px, p(id).pz] = [i.treasure[0], i.treasure[1] + 2]; w.act(id, { type: 'use' }); return i; };
   /** back along the pier and up the side */
-  const back = (id: string) => { const i = islandById(p(id).island!); [p(id).px, p(id).pz] = [i.dock[0], i.dock[1]]; w.act(id, { type: 'use' }); assert.equal(p(id).station, 'helm'); };
+  const back = (id: string) => { const i = islandById(p(id).island!); [p(id).px, p(id).pz] = [i.dock[0], i.dock[1]]; w.act(id, { type: 'recall' }); assert.equal(p(id).station, 'helm'); };
   return { w, p, ship, run, fetch, back, all };
 }
 
@@ -38,7 +39,7 @@ test('the two farthest ports take it, and a ship has to lie at the pier to unloa
 });
 test('whoever opens the chest can walk back and get a start, but cannot hide on the beach', () => {
   const { w, p, ship, run, fetch, back } = hunt(); w.sight('ember'); fetch('a'); run(20); assert.equal(ship('a').sheltered, true, 'still walking back'); back('a'); assert.notEqual(p('a').station, 'ashore'); run(.1); assert.equal(ship('a').sheltered, true); run(RACE.start); assert.equal(ship('a').sheltered, false, 'fair game');
-  Object.assign(ship('a'), { x: islandById('ember').dock[0], z: islandById('ember').dock[1], speed: 0, anchored: true }); run(.1); w.act('a', { type: 'use' }); assert.equal(p('a').station, 'ashore'); run(.1); assert.equal(ship('a').sheltered, false, 'going ashore again is no refuge'); back('a'); run(.1); assert.equal(ship('a').sheltered, false);
+  jumpToPier(w, 'a', islandById('ember')); assert.equal(p('a').station, 'ashore'); run(.1); assert.equal(ship('a').sheltered, false, 'going ashore again is no refuge'); back('a'); run(.1); assert.equal(ship('a').sheltered, false);
   const b = hunt(); b.w.sight('ember'); b.fetch('c'); b.run(RACE.shore + 1); assert.equal(b.ship('c').sheltered, false, 'nor is staying there');
 });
 test('with treasure aboard any ship is one to two knots slower', () => {
@@ -53,17 +54,21 @@ test('the treasure brings its own guard, and the last one goes', () => {
   const quiet = hunt(7, 0); quiet.w.sight('ember'); quiet.run(5); assert.equal(quiet.w.minds.size, 0, 'the host asked for an empty sea');
 });
 test('no boat comes for you: off the island by the pier, or out of the water', () => {
-  const { w, p, ship, run, fetch, back, all } = hunt(); w.sight('zephyr'); const i = fetch('a'); w.act('a', { type: 'recall' }); assert.equal(p('a').station, 'ashore', 'B does nothing on land'); run(.1); assert.ok(all.some((e) => e.type === 'note' && /pier/.test(e.text)));
-  Object.assign(ship('a'), { x: 0, z: 400 }); [p('a').px, p('a').pz] = i.dock; w.act('a', { type: 'use' }); assert.equal(p('a').station, 'ashore', 'the ship has to be there'); Object.assign(p('a'), { station: 'swim', island: null }); w.act('a', { type: 'recall' }); assert.equal(p('a').station, 'swim', 'nor can you swim it home from the nearest beach');
+  const { w, p, ship, run, fetch, back, all } = hunt(); w.sight('zephyr'); const i = fetch('a'); w.act('a', { type: 'recall' }); assert.equal(p('a').station, 'ashore', 'B needs the pier'); run(.1); assert.ok(all.some((e) => e.type === 'note' && /pier/.test(e.text)));
+  Object.assign(ship('a'), { x: 0, z: 400 }); [p('a').px, p('a').pz] = i.dock; w.act('a', { type: 'recall' }); assert.equal(p('a').station, 'ashore', 'the ship has to be there'); Object.assign(p('a'), { station: 'swim', island: null }); w.act('a', { type: 'recall' }); assert.equal(p('a').station, 'swim', 'nor can you swim it home from the nearest beach');
+  w.act('a', { type: 'use' });
+  assert.equal(p('a').station, 'swim', 'F cannot bypass the return swim either');
+  assert.equal(p('a').loot, w.match!.treasures[0].item);
+  assert.ok(!w.events.some((e) => e.type === 'stowed'));
   Object.assign(ship('a'), { x: i.dock[0] + 20, z: i.dock[1] }); w.act('a', { type: 'recall' }); assert.equal(p('a').station, 'helm', 'beside her you can'); assert.equal(p('a').loot, ''); Object.assign(p('a'), { station: 'swim', px: 700, pz: 700 }); w.act('a', { type: 'recall' }); assert.equal(p('a').station, 'helm', 'without it, B works from anywhere in the sea'); void back;
 });
 test('the treasure is not the ship\'s until whoever has it is aboard, and it goes back if they are cut down', () => {
   const w = new World(5); w.traffic = 0; w.startRace([{ id: 'one', hands: ['a', 'b'].map((id) => ({ id, profile: profile() })) }, { id: 'two', hands: [{ id: 'c', profile: profile() }] }]); w.match!.truce = 0; w.sight('sable'); const p = (id: string) => w.players.get(id)!, s = w.ships.get(p('a').shipId)!, i = islandById('sable'), run = (sec: number) => { for (let k = 0; k < sec * 30; k++) w.step(); };
-  const land = () => { Object.assign(s, { x: i.dock[0], z: i.dock[1], speed: 0, sail: 0, sailTarget: 0, anchored: true, grace: 0 }); w.act('b', { type: 'use' }); assert.equal(p('b').station, 'ashore'); [p('b').px, p('b').pz] = [i.treasure[0], i.treasure[1] + 2]; w.act('b', { type: 'use' }); assert.ok(p('b').loot); }; if (p('b').station === 'helm') w.act('b', { type: 'station', to: 'deck' });
+  const land = () => { s.grace = 0; jumpToPier(w, 'b', i); assert.equal(p('b').station, 'ashore'); [p('b').px, p('b').pz] = [i.treasure[0], i.treasure[1] + 2]; w.act('b', { type: 'use' }); assert.ok(p('b').loot); }; if (p('b').station === 'helm') w.act('b', { type: 'station', to: 'deck' });
   land(); const d = islandById(w.match!.treasures[0].ports[0]).dock; Object.assign(s, { x: d[0], z: d[1] }); run(6); assert.equal(w.crewOf('one')!.score, 0, 'a shipmate cannot sail off and bank it'); assert.equal(s.banking, 0);
   (w as unknown as { wound(q: object, by: object, d: number, gun: boolean, at: object): void }).wound(p('b'), p('c'), 500, false, { x: 0, y: 0, z: 0 }); assert.equal(w.match!.treasures[0].at, 'island'); assert.deepEqual(p('a').progress.items, []); assert.equal(p('b').loot, ''); run(12); assert.notEqual(p('b').station, 'ashore', 'on their feet again, without it');
-  land(); [p('b').px, p('b').pz] = i.dock; w.act('b', { type: 'use' }); assert.equal(p('b').loot, ''); Object.assign(s, { x: d[0], z: d[1] }); run(RACE.bankTime + .3); assert.equal(w.crewOf('one')!.score, 1, 'now it counts');
-  w.sight('ember'); const e = islandById('ember'); Object.assign(s, { x: e.dock[0], z: e.dock[1], speed: 0, anchored: true }); w.act('b', { type: 'use' }); [p('b').px, p('b').pz] = [e.treasure[0], e.treasure[1] + 2]; w.act('b', { type: 'use' }); assert.ok(p('b').loot); s.grace = 0; run(.1); w.damage(s, 1e6, w.ships.get(p('c').shipId)!.id); assert.equal(w.match!.treasures[0].at, 'island', 'sink the ship under a runner and it was never aboard'); assert.equal(w.crates.filter((c) => c.item).length, 0); run(.1); assert.equal(p('b').loot, '');
+  land(); [p('b').px, p('b').pz] = i.dock; w.act('b', { type: 'recall' }); assert.equal(p('b').loot, ''); Object.assign(s, { x: d[0], z: d[1] }); run(RACE.bankTime + .3); assert.equal(w.crewOf('one')!.score, 1, 'now it counts');
+  w.sight('ember'); const e = islandById('ember'); jumpToPier(w, 'b', e); [p('b').px, p('b').pz] = [e.treasure[0], e.treasure[1] + 2]; w.act('b', { type: 'use' }); assert.ok(p('b').loot); s.grace = 0; run(.1); w.damage(s, 1e6, w.ships.get(p('c').shipId)!.id); assert.equal(w.match!.treasures[0].at, 'island', 'sink the ship under a runner and it was never aboard'); assert.equal(w.crates.filter((c) => c.item).length, 0); run(.1); assert.equal(p('b').loot, '');
   const f = hunt(); f.w.sight('sable'); f.fetch('a'); f.w.leave('a'); assert.equal(f.w.match!.treasures[0].at, 'island', 'leaving the game gives it up');
 });
 /** crew a has banked these */
@@ -108,7 +113,7 @@ function range(d: number, extra: Partial<Profile> = { arm: 'rifle' }) {
   const shoot = (h = 1.2) => { const A = g.w.where(g.p('a')), C = g.w.where(g.p('c')), dx = C.x - A.x, dz = C.z - A.z, D = Math.hypot(dx, dz); g.p('a').pistol = 0; g.w.setInput('a', { ...idleInput(), shoot: true, aimYaw: Math.atan2(dx, -dz) - Math.asin(SHOULDER / D), aimPitch: Math.atan2(C.y + h - A.y - 1.95, Math.sqrt(D * D - SHOULDER * SHOULDER)) }); g.w.step(); g.all.push(...g.w.events); g.w.events.length = 0; g.w.setInput('a', idleInput()); return g.p('c').hp; }; return { ...g, shoot };
 }
 test('a rifle reaches a captain on another ship, a pistol does not', () => {
-  assert.ok(ARMS.rifle.range > 5 * ARMS.pistol.range); const r = range(150), full = r.p('c').hp; assert.equal(r.shoot(), full - ARMS.rifle.damage, 'a body shot'); assert.ok(r.p('a').pistol > 7, 'and a long reload'); assert.equal(range(150, { arm: 'pistol' }).shoot(), full); assert.equal(range(ARMS.rifle.range + 20).shoot(), full, 'out of range');
+  assert.ok(ARMS.rifle.range > 5 * ARMS.pistol.range); const r = range(150), full = r.p('c').hp; assert.equal(r.shoot(), full - ARMS.rifle.damage, 'a body shot'); assert.equal(r.p('a').pistol, ARMS.rifle.reload); assert.equal(range(150, { arm: 'pistol' }).shoot(), full); assert.equal(range(ARMS.rifle.range + 20).shoot(), full, 'out of range');
   const h = range(150); assert.ok(h.shoot(1.75) < full - ARMS.rifle.damage - 20, 'the head counts for more'); assert.ok(h.p('c').hp > 0, 'but nobody healthy falls to one shot'); assert.ok(h.all.some((e) => e.type === 'wound' && e.head)); h.shoot(); assert.ok(h.p('c').down > 0 || h.p('c').respawn > 0, 'the second one does it');
 });
 test('a hull stops a rifle ball, and so does a flag of truce', () => {

@@ -6,7 +6,7 @@ import type { RoomIn, RoomOut } from '../src/shared/room.ts';
 import { TERRAIN, groundHeight, islandById } from '../src/shared/terrain.ts';
 import type { ItemId, Profile, ShipClassId, UpgradeId } from '../src/shared/types.ts';
 import { World, idleInput } from '../src/shared/world.ts';
-import { leap } from './leap.ts';
+import { jumpToPier, leap } from './leap.ts';
 
 const profile = (ship: ShipClassId = 'brig', extra: Partial<Profile> = {}): Profile => ({ playerName: 'Test', captain: 'nelson', ship, livery: { ...DEFAULT_LIVERY.nelson }, assist: true, ...extra });
 /** four crews of one, no sea traffic */
@@ -98,8 +98,8 @@ test('changing ships in port is no way out of a fight, or of paying for repairs'
   const { w, p, ship, moor } = race(['cutter', 'cutter']); moor(0, 'careen'); const s = ship(0); s.hull = s.hullMax * .3; s.grace = 0; s.wary = 9; s.calm = 0; w.act('p0', { type: 'refit', profile: profile('manowar') }); assert.equal(ship(0).cls, 'cutter', 'not under fire'); s.calm = 11; s.cooldowns.horn = 20; p(0).progress.gold = 800 + repairCost(s) - 1; w.act('p0', { type: 'refit', profile: profile('manowar') }); assert.equal(ship(0).cls, 'cutter', 'her repairs are part of the price'); p(0).progress.gold++; w.act('p0', { type: 'refit', profile: profile('manowar') });
   const n = ship(0); assert.equal(n.cls, 'manowar'); assert.equal(p(0).progress.gold, 0); assert.equal(n.hull, n.hullMax); assert.equal(n.grace, 0); assert.equal(n.wary, 9); assert.equal(n.cooldowns.horn, 20, 'and powers are no fresher');
 });
-test('you can step ashore at every port and walk into town', () => {
-  for (const port of PORTS) { const w = new World(3); w.spawnBots = false; const p = w.join('me', profile('manowar')), i = islandById(port); Object.assign(w.ships.get(p.shipId)!, (w as unknown as { berth(i: object, c: string, k: number): object }).berth(i, 'manowar', 0)); w.step(); w.act('me', { type: 'station', to: 'pump' }); w.act('me', { type: 'use' }); assert.equal(p.station, 'ashore', port); assert.equal(p.island, port); const d0 = Math.hypot(p.px - i.x, p.pz - i.z); for (let k = 0; k < 30 * 9; k++) { w.setInput('me', { ...idleInput(), y: 1, aimYaw: Math.atan2(i.treasure[0] - p.px, -(i.treasure[1] - p.pz)) }); w.step(); } assert.ok(Math.hypot(p.px - i.x, p.pz - i.z) < d0 - 25, port + ' walked ' + (d0 - Math.hypot(p.px - i.x, p.pz - i.z))); }
+test('you can jump ashore at every port and walk into town', () => {
+  for (const port of PORTS) { const w = new World(3); w.spawnBots = false; const p = w.join('me', profile('manowar')), i = islandById(port); jumpToPier(w, 'me', i); const d0 = Math.hypot(p.px - i.x, p.pz - i.z); for (let k = 0; k < 30 * 9; k++) { w.setInput('me', { ...idleInput(), y: 1, aimYaw: Math.atan2(i.treasure[0] - p.px, -(i.treasure[1] - p.pz)) }); w.step(); } assert.ok(Math.hypot(p.px - i.x, p.pz - i.z) < d0 - 25, port + ' walked ' + (d0 - Math.hypot(p.px - i.x, p.pz - i.z))); }
 });
 test("the sea's own ships leave a player lying in port alone", () => {
   for (const port of PORTS) { const w = new World(12), p = w.join('me', profile()), i = islandById(port), s = () => w.ships.get(p.shipId)!; Object.assign(s(), { x: i.dock[0] + (i.dock[0] - i.x) * .12, z: i.dock[1] + (i.dock[1] - i.z) * .12, anchored: true, speed: 0 }); let hits = 0; for (let k = 0; k < 30 * 180; k++) { w.step(); hits += w.events.filter((e) => e.type === 'hit' && e.ship === s().id).length; w.events.length = 0; } assert.ok(hits < 4, port + ' was hit ' + hits + ' times'); }

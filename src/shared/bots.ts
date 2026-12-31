@@ -1,4 +1,5 @@
 // AI captains. They fill in the same PlayerInput a human sends, so they obey the same rules: helm or guns, never both.
+import { velocity } from './handling.ts';
 import { CAPTAINS, CUTLASS, DEFAULT_LIVERY, AMMO, ELEVATION, GRAVITY, GUN_ARC, ISLANDS, LAYOUT, SHIPS, SHOULDER, WORLD_RADIUS, captainHp, newProgress } from './content.ts';
 import { bearing, clamp, fwdX, fwdZ, wrap } from './math.ts';
 import { TERRAIN, groundHeight, haven, islandById } from './terrain.ts';
@@ -92,6 +93,12 @@ export function duel(w: World, p: PlayerState, s: ShipState, m: BotMind, i: Play
   if (p.station !== 'deck' && p.station !== 'ashore') { w.act(p.id, { type: 'station', to: 'deck' }); m.hand = 1; }
   Object.assign(i, { x: 0, y: 0, trim: 0, aimYaw: to, aimPitch: 0, fire: false, shoot: false, run: false, jump: false }); m.hand -= dt; m.back -= dt;
   if (p.station === 'ashore' && d > 24 && p.hurt > 6) { p.aiming = false; return true; } // stand guard until they come close
+  // Keep a firing angle on a boarder in the rigging instead of swinging at their shadow.
+  if (foe.aloft && b.y > a.y + 2 && d <= 4.5) {
+    p.aiming = false;
+    i.y = -.8;
+    return true;
+  }
   if (p.pistol <= 0 && d > 4.5 && d < 20) { // the pistol comes up a full second before it goes off: time to dodge or close in
     if (!p.aiming) { p.aiming = true; m.hand = 1.15 * sharp; } else if (m.hand <= 0) { i.aimYaw = to - Math.asin(clamp(SHOULDER / d)) + w.rng.range(-.07, .07); i.aimPitch = Math.atan2(b.y + 1.2 - a.y - 1.95, d); i.shoot = true; m.hand = .4; }
     return true;
@@ -164,7 +171,9 @@ export function steer(s: ShipState, m: BotMind, want: number, shy: boolean, reac
 }
 /** Go to the guns only when a target bears. True while the captain is there and not at the wheel. */
 export function gunnery(w: World, p: PlayerState, s: ShipState, i: PlayerInput, foe: ShipState, fd: number, reach: number): boolean {
-    const id = p.id, v = AMMO[s.ammo].speed; let t = fd / v; const px = foe.x + fwdX(foe.heading) * foe.speed * t - fwdX(s.heading) * s.speed * t, pz = foe.z + fwdZ(foe.heading) * foe.speed * t - fwdZ(s.heading) * s.speed * t;
+    const id = p.id, v = AMMO[s.ammo].speed, t = fd / v;
+    const [vx, vz] = velocity(s), [tx, tz] = velocity(foe);
+    const px = foe.x + (tx - vx) * t, pz = foe.z + (tz - vz) * t;
     const aim = bearing(px - s.x, pz - s.z), side = w.sideOf(s, aim), off = Math.abs(wrap(aim - s.heading) - (side === 'port' ? -1 : 1) * Math.PI / 2);
     if (s.reload[side] <= 0 && off < GUN_ARC * .85 && fd < reach) {
       i.aimYaw = aim + w.rng.range(-.09, .09); i.aimPitch = clamp(elevationFor(Math.hypot(px - s.x, pz - s.z) * w.rng.range(.78, 1.2), v, LAYOUT[s.cls].guns[0].y - 1.2), ELEVATION.min, ELEVATION.max); p.aimYaw = i.aimYaw;

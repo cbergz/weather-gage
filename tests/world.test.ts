@@ -9,7 +9,7 @@ import { bearing, wrap } from '../src/shared/math.ts';
 import type { IslandId, Profile, ShipClassId, Snapshot } from '../src/shared/types.ts';
 
 import { JUMP, deckAt } from '../src/shared/feet.ts';
-import { leap } from './leap.ts';
+import { jumpToPier, leap } from './leap.ts';
 
 const profile = (ship: ShipClassId = 'brig', assist = true): Profile => ({ playerName: 'Test', captain: 'nelson', ship, livery: DEFAULT_LIVERY.nelson, assist });
 function solo(ship: ShipClassId = 'brig', assist = true) {
@@ -53,8 +53,8 @@ test('every pier is deep enough for a man-of-war and every treasure can be walke
 });
 test('the full treasure loop: land, open the chest, gain the item, sail away', () => {
   const { w, p, s, run } = solo(); const i = TERRAIN.find((t) => t.id === 'sable')!; s.x = i.dock[0] + 14; s.z = i.dock[1] + 6; s.speed = 0;
-  w.act('me', { type: 'use' }); assert.equal(p.station, 'ashore'); [p.px, p.pz] = [i.treasure[0], i.treasure[1] + 2]; w.act('me', { type: 'use' }); assert.ok(p.progress.items.includes('keg'));
-  w.act('me', { type: 'recall' }); assert.equal(p.station, 'ashore'); [p.px, p.pz] = i.dock; w.act('me', { type: 'use' }); assert.equal(p.station, 'helm'); w.act('me', { type: 'tool', tool: 'keg' }); assert.equal(w.mines.length, 1); run(1);
+  jumpToPier(w, 'me', i); [p.px, p.pz] = [i.treasure[0], i.treasure[1] + 2]; w.act('me', { type: 'use' }); assert.ok(p.progress.items.includes('keg'));
+  w.act('me', { type: 'recall' }); assert.equal(p.station, 'ashore'); [p.px, p.pz] = i.dock; w.act('me', { type: 'recall' }); assert.equal(p.station, 'helm'); w.act('me', { type: 'tool', tool: 'keg' }); assert.equal(w.mines.length, 1); run(1);
 });
 test('ships cannot sail through islands', () => {
   for (const i of TERRAIN) for (let k = 0; k < 8; k++) { const { s, run } = solo('cutter'); const a = k * .785; s.x = i.x + Math.cos(a) * 190; s.z = i.z + Math.sin(a) * 190; s.heading = bearing(i.x - s.x, i.z - s.z); s.sail = s.sailTarget = 1; run(22); assert.ok(groundHeight(s.x, s.z) < -.5, i.id + ' ' + k + ' ship at ' + groundHeight(s.x, s.z)); }
@@ -106,14 +106,14 @@ test('the pistol holds one shot, reloads slowly, and only while you are on foot'
 });
 test('boarding: come alongside, throw the grapnels, jump across, beat the captain, take the prize', () => {
   const g = alongside(), { w, p, s, q, foe } = g; assert.equal(boardTarget(s, w.ships.values())?.id, q.id);
-  w.act('me', { type: 'use' }); assert.equal(p.aboard, 0, 'F does not carry you across'); assert.equal(p.station, 'deck'); assert.equal(s.grappled, q.id); assert.ok(leap(w, 'me', q.id, { hook: false }) > 0); assert.equal(p.aboard, q.id); assert.equal(s.grappled, q.id);
+  w.act('me', { type: 'grapple' }); assert.equal(p.aboard, 0, 'Grapnels do not carry you across'); assert.equal(p.station, 'deck'); assert.equal(s.grappled, q.id); assert.ok(leap(w, 'me', q.id, { hook: false }) > 0); assert.equal(p.aboard, q.id); assert.equal(s.grappled, q.id);
   w.act('me', { type: 'station', to: 'guns' }); assert.equal(p.station, 'deck', 'their guns are not ours'); w.step(); assert.equal(foe.station, 'deck', 'their captain leaves the wheel to fight');
   brawl(g, 60); assert.ok(foe.down > 0, 'captain beaten, hp left ' + foe.hp + ' mine ' + p.hp); assert.ok(q.struck > 0); assert.ok(w.crates.reduce((t, c) => t + c.gold, 0) + p.progress.gold >= 100, 'her gold is in the crates'); assert.equal(p.progress.taken, 1); assert.ok(hullGap(s, q) < 3, 'hauled together: ' + hullGap(s, q)); assert.ok(Math.abs(s.speed) < .5);
   w.act('me', { type: 'recall' }); assert.equal(p.station, 'helm'); assert.equal(p.aboard, 0); for (let k = 0; k < 200; k++) w.step(); assert.ok(q.sinking > 0, 'scuttled'); assert.equal(s.grappled, 0); assert.ok(!s.sinking);
 });
 test('the grapnels will not hold a ship too far off or too fast', () => {
-  const far = alongside('raider', 16); far.w.act('me', { type: 'use' }); assert.equal(far.s.grappled, 0);
-  const fast = alongside(); fast.q.heading = Math.PI; fast.w.act('me', { type: 'use' }); assert.equal(fast.s.grappled, 0);
+  const far = alongside('raider', 16); far.w.act('me', { type: 'grapple' }); assert.equal(far.s.grappled, 0);
+  const fast = alongside(); fast.q.heading = Math.PI; fast.w.act('me', { type: 'grapple' }); assert.equal(fast.s.grappled, 0);
 });
 test('enemy captains fight back: stand idle and you lose the ship, some gold, and your place on the chart', () => {
   const g = alongside(); g.p.progress.gold = 200; assert.ok(leap(g.w, 'me', g.q.id) > 0); brawl(g, 90, false); assert.ok(g.p.down > 0, 'hp ' + g.p.hp); assert.equal(g.p.progress.gold, 170);
@@ -126,11 +126,11 @@ test('if the ship under you sinks you get home', () => {
 });
 test('an island guard comes ashore to hold the chest, unless you sank his ship', () => {
   for (const i of TERRAIN) { const item = ISLANDS[i.id].item; if (!item) continue;
-    const g = solo(), q = makeBot(g.w, 'guard', undefined, i.id), foe = g.w.players.get(q.owner)!; const land = () => { g.s.x = i.dock[0] + 14; g.s.z = i.dock[1] + 6; g.s.speed = 0; g.w.act('me', { type: 'use' }); };
+    const g = solo(), q = makeBot(g.w, 'guard', undefined, i.id), foe = g.w.players.get(q.owner)!; const land = () => { jumpToPier(g.w, 'me', i); };
     land(); assert.equal(foe.station, 'ashore', i.id); assert.ok(Math.hypot(foe.px - i.treasure[0], foe.pz - i.treasure[1]) < 8); assert.ok(walkHeight(foe.px, foe.pz) > 0);
     [g.p.px, g.p.pz] = [i.treasure[0], i.treasure[1] + 2]; g.w.act('me', { type: 'use' }); assert.ok(!g.p.progress.items.includes(item), 'guarded'); g.p.hp = g.p.hpMax = 1000;
     brawl({ ...g, q, foe }, 60); assert.ok(foe.down > 0, i.id + ' guard hp ' + foe.hp); [g.p.px, g.p.pz] = [i.treasure[0], i.treasure[1] + 2]; g.w.act('me', { type: 'use' }); assert.ok(g.p.progress.items.includes(item), 'free to open'); }
-  const g = solo(), i = TERRAIN.find((t) => t.id === 'sable')!, q = makeBot(g.w, 'guard', undefined, 'sable'); g.w.damage(q, 9999, g.s.id); g.s.x = i.dock[0] + 14; g.s.z = i.dock[1] + 6; g.s.speed = 0; g.w.act('me', { type: 'use' }); assert.equal(g.w.players.get(q.owner)!.station, 'helm');
+  const g = solo(), i = TERRAIN.find((t) => t.id === 'sable')!, q = makeBot(g.w, 'guard', undefined, 'sable'); g.w.damage(q, 9999, g.s.id); jumpToPier(g.w, 'me', i); assert.equal(g.w.players.get(q.owner)!.station, 'helm');
 });
 test('duels are a fair fight: a steady player usually wins, and never without a scratch', () => {
   let won = 0, hp = 0; const N = 40; for (let n = 0; n < N; n++) { const g = alongside(); for (let k = 0; k < n * 7; k++) g.w.rng.next(); assert.ok(leap(g.w, 'me', g.q.id) > 0); brawl(g, 60); if (g.foe.down) { won++; hp += g.p.hp; } }
@@ -153,6 +153,7 @@ test('a jump rises about two metres and one press is one jump', () => {
 });
 test('you cannot walk off the ship, only jump; in the water you swim, and B brings you back', () => {
   const { w, p, s, run } = solo(); s.sailTarget = 1; w.act('me', { type: 'station', to: 'deck' }); run(3, { x: 1, run: true }); assert.equal(p.station, 'deck'); assert.ok(Math.abs(p.px) <= deckAt('brig', p.pz).half + .01);
+  assert.equal(p.moving, 0, 'stop the running animation when pushing into a rail');
   run(2.5, { x: 1, run: true, jump: true }); assert.equal(p.station, 'swim'); assert.ok(w.events.some((e) => e.type === 'overboard')); assert.equal(s.sailTarget, 0, 'an empty ship heaves to'); const x = p.px; run(2, { x: 1, fire: true, shoot: true }); assert.ok(p.px - x > 4, 'swims'); assert.equal(p.swing, 0); assert.equal(p.pistol, 0);
   w.act('me', { type: 'station', to: 'guns' }); assert.equal(p.station, 'swim'); w.act('me', { type: 'recall' }); assert.equal(p.station, 'helm'); assert.ok(p.busy > .5); run(1.5, { y: 1 }); assert.equal(s.sailTarget, 1);
 });
@@ -164,14 +165,67 @@ test('without grapnels a running jump clears a good gap under way, and falls sho
   const slow = pair('brig', 'brig', 9); assert.equal(leap(slow.w, 'a', slow.q.id, { hook: false, run: false }), -1, 'a walk is not enough');
 });
 test('grapnels nobody uses part after ten seconds and need coiling before the next throw', () => {
-  const g = pair('brig', 'brig', 6); g.w.act('a', { type: 'use' }); assert.equal(g.s.grappled, g.q.id); for (let k = 0; k < 9 * 30; k++) g.w.step(); assert.equal(g.s.grappled, g.q.id); for (let k = 0; k < 45; k++) g.w.step(); assert.equal(g.s.grappled, 0); assert.equal(g.q.grappled, 0);
-  g.w.act('a', { type: 'use' }); assert.equal(g.s.grappled, 0); for (let k = 0; k < 6 * 30; k++) g.w.step(); g.w.act('a', { type: 'use' }); assert.equal(g.s.grappled, g.q.id);
+  const g = pair('brig', 'brig', 6); g.w.act('a', { type: 'grapple' }); assert.equal(g.s.grappled, g.q.id); for (let k = 0; k < 9 * 30; k++) g.w.step(); assert.equal(g.s.grappled, g.q.id); for (let k = 0; k < 45; k++) g.w.step(); assert.equal(g.s.grappled, 0); assert.equal(g.q.grappled, 0);
+  g.w.act('a', { type: 'grapple' }); assert.equal(g.s.grappled, 0); for (let k = 0; k < 6 * 30; k++) g.w.step(); g.w.act('a', { type: 'grapple' }); assert.equal(g.s.grappled, g.q.id);
 });
 test('you can swim ashore on every island, and jump off a pier', () => {
   for (const i of TERRAIN) { const g = solo(); Object.assign(g.p, { station: 'swim', px: i.dock[0] + 25, pz: i.dock[1] + 8 }); let k = 0; for (; k < 60 * 30 && g.p.station === 'swim'; k++) { g.w.setInput('me', { ...idleInput(), y: 1, run: true, aimYaw: bearing(i.pier.ax - g.p.px, i.pier.az - g.p.pz) }); g.w.step(); } assert.equal(g.p.station, 'ashore', i.id); assert.equal(g.p.island, i.id); assert.ok(g.p.py > -.8); }
-  const g = solo(), i = TERRAIN.find((t) => t.id === 'sable')!; g.s.x = i.dock[0] + 14; g.s.z = i.dock[1] + 6; g.s.speed = 0; g.w.act('me', { type: 'use' }); assert.equal(g.p.station, 'ashore'); g.s.x += 60; // the ship is out of the way
+  const g = solo(), i = TERRAIN.find((t) => t.id === 'sable')!; jumpToPier(g.w, 'me', i); assert.equal(g.p.station, 'ashore'); g.s.x += 60; // the ship is out of the way
   for (let k = 0; k < 6 * 30 && g.p.station === 'ashore'; k++) { g.w.setInput('me', { ...idleInput(), y: 1, run: true, jump: k % 2 === 0, aimYaw: bearing(i.dock[0] - i.pier.ax, i.dock[1] - i.pier.az) }); g.w.step(); } assert.equal(g.p.station as string, 'swim', 'off the end of the pier');
 });
 test('a low ship climbs a high one by the side: outside the hull, then over the rail', () => {
   const g = pair('cutter', 'manowar', 4); assert.ok(leap(g.w, 'a', g.q.id) > 0); const d = deckAt('manowar', g.p.pz); assert.ok(Math.abs(g.p.px) <= d.half); g.w.step(); g.w.step(); for (let k = 0; k < 10; k++) g.w.step(); assert.ok(Math.abs(g.p.py - d.y) < .05, 'on her deck');
+});
+
+test('a press and release between simulation steps fires once, locally and online', () => {
+  for (const online of [false, true]) {
+    const w = new World(5);
+    w.spawnBots = false;
+    const p = w.join('a', profile());
+    w.act(p.id, { type: 'station', to: 'deck' });
+    for (let j = 0; j < 30; j++) w.step();
+    w.setInput(p.id, { ...idleInput(), fire: true, seq: online ? 1 : undefined });
+    w.setInput(p.id, { ...idleInput(), seq: online ? 2 : undefined });
+    w.step();
+    assert.ok(p.swing > 0, 'a tap survives until the next step');
+    if (online) assert.equal(w.ack(p.id)[0], 2);
+    for (let j = 0; j < 60; j++) w.step();
+    assert.equal(w.events.filter((e) => e.type === 'slash').length, 1, 'no phantom second attack');
+    assert.equal(w.inputs.get(p.id)?.fire, false);
+  }
+});
+
+test('a close leap keeps its rising arc across the gap without a downward snap', () => {
+  const { w, p, s, q } = pair('brig', 'brig', 1.5);
+  const d = deckAt(s.cls, 0);
+  Object.assign(p, { station: 'deck', px: d.half - .8, pz: 0, py: d.y });
+  w.setInput('a', { ...idleInput(), x: 1, run: true, jump: true });
+  let peak = p.py;
+  for (let k = 0; k < 40; k++) {
+    const before = p.vy;
+    w.step();
+    peak = Math.max(peak, p.py);
+    if (before > 0) assert.ok(Math.abs(p.vy - before + JUMP.fall / 30) < .001, 'no forced descent at the new rail');
+  }
+  assert.ok(peak > d.y + 1.85);
+  assert.equal(p.aboard, q.id);
+  assert.equal(w.events.filter((e) => e.type === 'boarded').length, 1);
+  assert.ok(p.air <= 0);
+});
+
+test('once clear of a rail, releasing run carries you across and stops you on landing', () => {
+  const { w, p, s, q } = pair('brig', 'brig', 4);
+  const d = deckAt(s.cls, 0);
+  Object.assign(p, { station: 'deck', px: d.half - 1, pz: 0, py: d.y });
+  w.setInput('a', { ...idleInput(), x: 1, run: true, jump: true });
+  for (let k = 0; k < 9; k++) w.step();
+  assert.ok(p.px > d.half && !p.aboard);
+  w.setInput('a', idleInput());
+  for (let k = 0; k < 45; k++) w.step();
+  assert.equal(p.aboard, q.id);
+  assert.equal(p.station, 'deck');
+  const x = p.px;
+  for (let k = 0; k < 10; k++) w.step();
+  assert.equal(p.px, x);
+  assert.equal(p.moving, 0);
 });

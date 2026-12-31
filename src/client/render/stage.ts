@@ -6,6 +6,10 @@ import { model, prop } from './assets.ts';
 import { AimArc, Balls, Particles } from './effects.ts';
 import { HAZE, SUN, makeSea, makeSky, seaUniforms } from './sea.ts';
 
+// Axes of the directional light's orthographic shadow camera.
+const shadowX = new THREE.Vector3(0, 1, 0).cross(SUN).normalize();
+const shadowY = SUN.clone().cross(shadowX);
+
 interface Chest { root: THREE.Object3D; lid: THREE.Object3D; beam: THREE.Mesh; open: number; item: ItemId; x: number; y: number; z: number }
 
 /** Renderer, light, sea, sky, islands, gulls: everything that is there whether or not a ship is */
@@ -13,8 +17,10 @@ export class Stage {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(58, 1, .25, 5200); sun = new THREE.DirectionalLight('#fff0d6', 3.5);
   sea; sky; fx = new Particles(); balls = new Balls(); arc = new AimArc(); chests: Chest[] = []; private spins: THREE.Object3D[] = []; private vents: THREE.Vector3[] = []; private gulls: { o: THREE.Object3D; l: THREE.Object3D; r: THREE.Object3D; cx: number; cz: number; rad: number; h: number; p: number; v: number }[] = []; private t = 0; private acc = 0;
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); const r = this.renderer; r.setPixelRatio(Math.min(devicePixelRatio, 1.75)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = .96;
+  lowResolution: boolean;
+  constructor(canvas: HTMLCanvasElement, lowResolution = false) {
+    this.lowResolution = lowResolution;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = .96;
     const { scene, sun } = this; scene.fog = new THREE.Fog(HAZE, 260, 2300); this.sky = makeSky(); this.sea = makeSea();
     const env = new THREE.Scene(); env.add(this.sky); const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(env, 0, .1, 100).texture; scene.environmentIntensity = .62; pm.dispose(); scene.add(this.sky);
     scene.add(this.sea.mesh, new THREE.HemisphereLight('#cfe9ff', '#8a7a58', .75), sun, sun.target, this.fx.mesh, this.balls.mesh, this.arc.root);
@@ -25,7 +31,14 @@ export class Stage {
   private chimneys: THREE.Vector3[] = [];
   private span = 0;
   shadowSize(s: number) { if (Math.abs(s - this.span) < 2) return; this.span = s; const c = this.sun.shadow.camera; c.left = c.bottom = -s; c.right = c.top = s; c.updateProjectionMatrix(); }
-  resize() { this.renderer.setSize(innerWidth, innerHeight); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
+  resize() {
+    const w = Math.max(innerWidth, 1), h = Math.max(innerHeight, 1);
+    // Limit only the WebGL surface. Keep the chart, labels and sights sharp.
+    const ratio = this.lowResolution ? Math.min(devicePixelRatio * .8, 1, Math.sqrt(1_440_000 / (w * h))) : Math.min(devicePixelRatio, 1.75);
+    this.renderer.setDrawingBufferSize(w, h, ratio);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
 
   buildIslands() {
     for (const i of TERRAIN) {
@@ -53,7 +66,14 @@ export class Stage {
 
   /** focus: what the player is looking at, for shadows and the gulls that follow the ship */
   update(dt: number, time: number, focus: { x: number; z: number }, wx: number, wz: number, found: ItemId[]) {
-    this.t += dt; seaUniforms.uTime.value = time; const c = this.camera.position; this.sea.mesh.position.set(c.x, 0, c.z); const s = this.sun; const tx = Math.round(focus.x / 2) * 2, tz = Math.round(focus.z / 2) * 2; s.target.position.set(tx, 0, tz); s.position.copy(s.target.position).addScaledVector(SUN, 200);
+    this.t += dt; seaUniforms.uTime.value = time; const c = this.camera.position; this.sea.mesh.position.set(c.x, 0, c.z); const s = this.sun;
+    // Keep shadow samples fixed in world space as we sail past thin rigging.
+    const texel = 2 * this.span / s.shadow.mapSize.x;
+    const centre = s.target.position.set(focus.x, 0, focus.z);
+    const x = centre.dot(shadowX), y = centre.dot(shadowY);
+    centre.addScaledVector(shadowX, Math.round(x / texel) * texel - x);
+    centre.addScaledVector(shadowY, Math.round(y / texel) * texel - y);
+    s.position.copy(centre).addScaledVector(SUN, 200);
     for (const w of this.spins) w.rotation.z += dt * .7;
     for (const h of this.chests) { const got = found.includes(h.item); h.open += ((got ? 1 : 0) - h.open) * Math.min(1, dt * 3); h.lid.rotation.x = h.open * 1.9; h.beam.visible = !got; if (!got && Math.hypot(h.x - c.x, h.z - c.z) < 90 && Math.random() < dt * 14) this.fx.sparkle(h.x, h.y + .8, h.z); }
     this.acc += dt; if (this.acc > .13) { this.acc = 0; for (const v of this.vents) if (v.distanceTo(c) < 1500) { this.fx.smoke(v.x, v.y, v.z, .27, 5); if (Math.random() < .3) this.fx.fire(v.x + (Math.random() - .5) * 10, v.y - 1, v.z + (Math.random() - .5) * 10); } for (const v of this.chimneys) if (v.distanceTo(c) < 900 && Math.random() < .55) this.fx.smoke(v.x, v.y, v.z, .5, .8); }
