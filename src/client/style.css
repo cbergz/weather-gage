@@ -16,7 +16,7 @@ h1, h2, h3 { font-family: var(--caps); font-weight: 400; line-height: 1.05; }
 kbd { display: inline-block; min-width: 1.6em; padding: .05em .4em; margin-right: .4em; text-align: center; font: 700 .82em 'Alegreya Sans', sans-serif; color: var(--ink); background: var(--sail); border-radius: 4px; box-shadow: 0 2px 0 #b9a57a; }
 
 .loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #0f2a38; text-align: center; transition: opacity .6s; }
-.loading h1 { font-size: clamp(44px, 8vw, 92px); } .loading .track { width: 260px; } .loading.gone { opacity: 0; }
+.loading h1 { font-size: clamp(44px, 8vw, 92px); } .loading button { pointer-events: auto; padding: 8px 24px; border: 0; background: var(--brass); color: var(--ink); font: 20px var(--caps); } .loading .track { width: 260px; } .loading.gone { opacity: 0; }
 .track { height: 9px; background: rgba(0, 0, 0, .35); border-radius: 5px; overflow: hidden; } .track i { display: block; height: 100%; background: var(--brass); transform-origin: left; }
 
 /* dockyard: a printed handbill */

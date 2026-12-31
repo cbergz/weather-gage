@@ -24,13 +24,13 @@ export function shoreBearing(me: PlayerState, ship: ShipState, found: ItemId[], 
 /** Offset is the requested bearing relative to the active broadside, after compensating for ship speed. */
 export function gunStatus(rail: Side, offset: number, reload: number, busy: number, truce: number) {
   const side = rail === 'port' ? 'Port' : 'Starboard';
-  const degrees = Math.abs(offset);
+  const angle = Math.abs(offset);
   const aim = offset > 0 ? 'Aim left' : 'Aim right';
   if (truce > 0) return { ready: false, text: 'Truce · ' + Math.ceil(truce) + ' s' };
   if (busy > 0) return { ready: false, text: 'Manning ' + rail + ' guns' };
-  if (degrees > GUN_LIMIT) return { ready: false, text: side + ' · ' + aim };
+  if (angle > GUN_LIMIT) return { ready: false, text: side + ' · ' + aim };
   if (reload > 0) return { ready: false, text: side + ' · Reloading ' + (Math.ceil(reload * 10) / 10).toFixed(1) + ' s' };
-  if (degrees > GUN_ARC) return { ready: false, text: side + ' at limit · ' + aim };
+  if (angle > GUN_ARC) return { ready: false, text: side + ' at limit · ' + aim };
   return { ready: true, text: side + ' · Ready' };
 }
 
