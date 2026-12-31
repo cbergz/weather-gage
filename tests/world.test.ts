@@ -175,3 +175,21 @@ test('you can swim ashore on every island, and jump off a pier', () => {
 test('a low ship climbs a high one by the side: outside the hull, then over the rail', () => {
   const g = pair('cutter', 'manowar', 4); assert.ok(leap(g.w, 'a', g.q.id) > 0); const d = deckAt('manowar', g.p.pz); assert.ok(Math.abs(g.p.px) <= d.half); g.w.step(); g.w.step(); for (let k = 0; k < 10; k++) g.w.step(); assert.ok(Math.abs(g.p.py - d.y) < .05, 'on her deck');
 });
+
+test('a press and release between simulation steps fires once, locally and online', () => {
+  for (const online of [false, true]) {
+    const w = new World(5);
+    w.spawnBots = false;
+    const p = w.join('a', profile());
+    w.act(p.id, { type: 'station', to: 'deck' });
+    for (let j = 0; j < 30; j++) w.step();
+    w.setInput(p.id, { ...idleInput(), fire: true, seq: online ? 1 : undefined });
+    w.setInput(p.id, { ...idleInput(), seq: online ? 2 : undefined });
+    w.step();
+    assert.ok(p.swing > 0, 'a tap survives until the next step');
+    if (online) assert.equal(w.ack(p.id)[0], 2);
+    for (let j = 0; j < 60; j++) w.step();
+    assert.equal(w.events.filter((e) => e.type === 'slash').length, 1, 'no phantom second attack');
+    assert.equal(w.inputs.get(p.id)?.fire, false);
+  }
+});

@@ -55,6 +55,10 @@ test('the treasure brings its own guard, and the last one goes', () => {
 test('no boat comes for you: off the island by the pier, or out of the water', () => {
   const { w, p, ship, run, fetch, back, all } = hunt(); w.sight('zephyr'); const i = fetch('a'); w.act('a', { type: 'recall' }); assert.equal(p('a').station, 'ashore', 'B does nothing on land'); run(.1); assert.ok(all.some((e) => e.type === 'note' && /pier/.test(e.text)));
   Object.assign(ship('a'), { x: 0, z: 400 }); [p('a').px, p('a').pz] = i.dock; w.act('a', { type: 'use' }); assert.equal(p('a').station, 'ashore', 'the ship has to be there'); Object.assign(p('a'), { station: 'swim', island: null }); w.act('a', { type: 'recall' }); assert.equal(p('a').station, 'swim', 'nor can you swim it home from the nearest beach');
+  w.act('a', { type: 'use' });
+  assert.equal(p('a').station, 'swim', 'F cannot bypass the return swim either');
+  assert.equal(p('a').loot, w.match!.treasures[0].item);
+  assert.ok(!w.events.some((e) => e.type === 'stowed'));
   Object.assign(ship('a'), { x: i.dock[0] + 20, z: i.dock[1] }); w.act('a', { type: 'recall' }); assert.equal(p('a').station, 'helm', 'beside her you can'); assert.equal(p('a').loot, ''); Object.assign(p('a'), { station: 'swim', px: 700, pz: 700 }); w.act('a', { type: 'recall' }); assert.equal(p('a').station, 'helm', 'without it, B works from anywhere in the sea'); void back;
 });
 test('the treasure is not the ship\'s until whoever has it is aboard, and it goes back if they are cut down', () => {

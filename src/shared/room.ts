@@ -112,7 +112,7 @@ export class Room {
     for (const m of this.members.values()) { m.fresh = true; m.ready = false; if (m.away) this.idle(m); } this.phase = 'sea'; this.results = null; this.tell();
   }
   /** let go of the wheel so a shipmate can take it */
-  private idle(m: Member) { const p = this.world?.players.get(m.id); if (!p) return; this.world!.inputs.set(m.id, { x: 0, y: 0, trim: 0, aimYaw: p.aimYaw, aimPitch: 0, fire: false, shoot: false, run: false, jump: false }); if (p.station !== 'ashore' && !p.aboard) this.world!.act(m.id, { type: 'station', to: 'deck' }); }
+  private idle(m: Member) { const p = this.world?.players.get(m.id); if (!p) return; this.world!.releaseInput(m.id); if (p.station !== 'ashore' && !p.aboard) this.world!.act(m.id, { type: 'station', to: 'deck' }); }
   private remove(m: Member) { this.members.delete(m.id); this.world?.leave(m.id); if (this.host === m.id) this.host = ([...this.members.values()].find((x) => !x.away) ?? [...this.members.values()][0])?.id ?? ''; this.say(m.name + ' has gone ashore'); if (this.empty) { this.world = undefined; this.phase = 'lobby'; } this.tell(); }
 
   /** advance by real seconds */

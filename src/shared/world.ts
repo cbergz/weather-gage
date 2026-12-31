@@ -13,6 +13,7 @@ import type { Island } from './terrain.ts';
 import type { Action, AmmoId, CaptainId, Crate, CrewState, GameEvent, IslandId, ItemId, Livery, MatchState, Mine, PlayerInput, PlayerState, Profile, Progress, Role, ShipClassId, ShipState, Shot, Side, Snapshot, ToolId, TreasureState, UpgradeId, Wind } from './types.ts';
 
 export { deckAt, hullHalf } from './feet.ts';
+export const CHEST_GUARD_RANGE = 30;
 export const TICK = 1 / 30;
 export const idleInput = (): PlayerInput => ({ x: 0, y: 0, trim: 0, aimYaw: 0, aimPitch: 0, fire: false, shoot: false, run: false, jump: false });
 const maxHp = (kit: string) => (kit === 'buffcoat' ? 120 : 100);
@@ -97,7 +98,7 @@ export class World {
   /** everyone whose berth is on this ship, wherever they are standing */
   hands(s: ShipState) { const out: PlayerState[] = []; for (const p of this.players.values()) if (p.shipId === s.id) out.push(p); return out; }
   leave(id: string) {
-    const p = this.players.get(id), s = p && this.ships.get(p.shipId); this.players.delete(id); this.inputs.delete(id); this.minds.delete(id); this.trail.delete(id); this.acks.delete(id); if (!s) return; this.putBack(p);
+    const p = this.players.get(id), s = p && this.ships.get(p.shipId); this.players.delete(id); this.inputs.delete(id); this.taps.delete(id); this.minds.delete(id); this.trail.delete(id); this.acks.delete(id); if (!s) return; this.putBack(p);
     const rest = this.hands(s); if (rest.length) { if (s.owner === id) { s.owner = rest[0].id; this.outfit(s); const c = this.crewOf(s.crew); if (c) c.skipper = s.owner; for (const q of rest) this.emit({ type: 'note', player: q.id, text: q === rest[0] ? 'You are the captain now' : rest[0].name + ' is the captain now' }); } return; }
     this.unhook(s); this.ships.delete(s.id); const c = this.crewOf(s.crew); if (c && p) { c.gone = true; c.ship = 0; for (const t of this.match!.treasures) if (t.crew === c.id) { t.at = 'island'; t.crew = ''; } }
   }
@@ -217,12 +218,23 @@ export class World {
   }
 
   // ------------------------------------------------------------------ player commands
+  // A press can start and end inside one tick. Keep it for that step only,
+  // separate from the latest held state (including a release).
+  private taps = new Map<string, Pick<PlayerInput, 'fire' | 'shoot' | 'jump'>>();
+  releaseInput(id: string) {
+    this.taps.delete(id);
+    const p = this.players.get(id);
+    if (p) this.inputs.set(id, { ...idleInput(), aimYaw: p.aimYaw });
+  }
   setInput(id: string, i: PlayerInput) {
+    if (!this.players.has(id)) return;
+    if (i.fire || i.shoot || i.jump) {
+      const prev = this.taps.get(id);
+      this.taps.set(id, { fire: !!i.fire || !!prev?.fire, shoot: !!i.shoot || !!prev?.shoot, jump: !!i.jump || !!prev?.jump });
+    }
     const n = (v: number, a: number, b: number) => (Number.isFinite(v) ? clamp(v, a, b) : 0);
-    // two messages in one tick: a tap in the first must not be lost under the second
-    const was = this.acks.get(id)?.at === this.tick ? this.inputs.get(id) : undefined; i = { ...i, fire: !!i.fire || !!was?.fire, shoot: !!i.shoot || !!was?.shoot, jump: !!i.jump || !!was?.jump };
-    if (this.players.has(id)) this.inputs.set(id, { x: n(i.x, -1, 1), y: n(i.y, -1, 1), trim: n(i.trim, -1, 1), aimYaw: wrap(n(i.aimYaw, -1e4, 1e4)), aimPitch: n(i.aimPitch, -1.5, 1.5), fire: !!i.fire, shoot: !!i.shoot, run: !!i.run, jump: !!i.jump, scope: !!i.scope, seen: Number.isFinite(i.seen) ? clamp(i.seen!, this.time - .4, this.time) : this.time });
-    if (this.players.has(id) && Number.isFinite(i.seq)) this.acks.set(id, { seq: i.seq!, at: this.tick });
+    this.inputs.set(id, { x: n(i.x, -1, 1), y: n(i.y, -1, 1), trim: n(i.trim, -1, 1), aimYaw: wrap(n(i.aimYaw, -1e4, 1e4)), aimPitch: n(i.aimPitch, -1.5, 1.5), fire: !!i.fire, shoot: !!i.shoot, run: !!i.run, jump: !!i.jump, scope: !!i.scope, seen: Number.isFinite(i.seen) ? clamp(i.seen!, this.time - .4, this.time) : this.time });
+    if (Number.isFinite(i.seq)) this.acks.set(id, { seq: i.seq!, at: this.tick });
   }
   /** the last input we have from this player and how many seconds ago it took effect */
   ack(id: string): [number, number] { const a = this.acks.get(id); return a ? [a.seq, (this.tick - a.at) * TICK] : [0, 0]; }
@@ -233,7 +245,10 @@ export class World {
     if (s.sinking) return; const away = p.station === 'ashore' || p.station === 'swim' || p.aboard > 0; if (p.air > 0 && ['station', 'use', 'anchor'].includes(a.type)) return; // not in mid-air
     switch (a.type) {
       case 'station': if (!away && p.station !== a.to) this.takePost(p, s, a.to); break;
-      case 'use': this.use(p, s); break;
+      case 'use':
+        if (p.station !== 'swim') { this.use(p, s); break; }
+        // In the water F and B both mean climb aboard.
+        // fall through
       case 'recall': // out of the water or off another deck, never off dry land, and nobody swims a chest home from the nearest beach
         if (!away) break; if (p.station === 'ashore' && !p.bot) { note('Nobody will fetch you. Go back to the pier'); break; } if (p.loot && !alongside(s, p)) { note('Too far off, with the treasure on your back. Get closer to your ship'); break; }
         this.board(p, s); break;
@@ -293,7 +308,7 @@ export class World {
     if (p.station === 'ashore') {
       const i = islandById(p.island!);
       if (Math.hypot(p.px - i.treasure[0], p.pz - i.treasure[1]) < 4) {
-        const item = ISLANDS[i.id].item, guard = [...this.players.values()].find((q) => this.foes(p, q) && Math.hypot(q.px - p.px, q.pz - p.pz) < 30);
+        const item = ISLANDS[i.id].item, guard = [...this.players.values()].find((q) => this.foes(p, q) && Math.hypot(q.px - p.px, q.pz - p.pz) < CHEST_GUARD_RANGE);
         if (guard && item && this.stocked(p, item)) return this.emit({ type: 'note', player: p.id, text: guard.name + ' will not let you near it' });
         if (item && this.stocked(p, item)) {
           p.progress.items.push(item); p.progress.gold += 120; const t = this.prize(item); p.loot = item; if (t) { t.at = 'hold'; t.crew = p.crew; this.shore.set(p.crew, RACE.shore); } this.outfit(s); this.emit({ type: 'treasure', player: p.id, crew: p.crew, item, island: i.id }); this.award(p.crew, 80, 'Treasure found');
@@ -304,7 +319,7 @@ export class World {
       if (Math.hypot(p.px - i.dock[0], p.pz - i.dock[1]) < 9) { if (atPier(s, i)) this.board(p, s); else this.emit({ type: 'note', player: p.id, text: 'Your ship is not at the pier. Wait for her, or swim out' }); }
       return;
     }
-    if (p.station === 'swim') return this.board(p, s); if (p.aboard) return;
+    if (p.aboard) return;
     const free = (to: 'helm' | 'guns' | 'pump') => this.hands(s).filter((q) => q !== p && q.station === to && !q.aboard).length < POSTS[to], byWheel = p.station === 'deck' && Math.hypot(p.px, p.pz - LAYOUT[s.cls].helm.f) < 2.4;
     if (byWheel && free('helm')) return this.takePost(p, s, 'helm');
     const prize = p.bot ? undefined : boardTarget(s, this.ships.values()); if (prize) return this.lash(p, s, prize);
@@ -480,6 +495,7 @@ export class World {
     if (this.spawnBots) populate(this, dt);
     for (const [id, m] of this.minds) driveBot(this, id, m, dt);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
+    this.taps.clear();
     for (const s of this.ships.values()) this.stepShip(s, dt);
     this.stepGrapples(dt); this.collideShips(dt); this.stepGuns(dt); this.stepSea(dt); this.stepRace(dt);
     for (const p of this.players.values()) { let h = this.trail.get(p.id); if (!h) this.trail.set(p.id, (h = [])); if (this.ships.has(p.shipId)) h.push({ t: this.time, ...this.where(p) }); if (h.length > 15) h.shift(); }
@@ -487,7 +503,8 @@ export class World {
   }
 
   private stepPlayer(p: PlayerState, dt: number) {
-    const s = this.ships.get(p.shipId), i = this.inputs.get(p.id)!;
+    const s = this.ships.get(p.shipId), held = this.inputs.get(p.id)!, taps = this.taps.get(p.id);
+    const i = taps ? { ...held, ...taps } : held;
     if (s && p.aboard && (p.down > 0 || p.respawn > 0) && !((this.ships.get(p.aboard)?.sinking ?? 1) === 0)) { p.aboard = 0; this.muster(p, s); } // the deck they fell on has gone
     if (p.respawn > 0) { // the skipper brings the new hull round for everybody
       p.respawn -= dt; if (p.respawn > 0) return; if (!s || s.owner !== p.id) { p.respawn = .001; return; }
