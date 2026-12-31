@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WAVES } from '../../shared/sea.ts';
-import { groundHeight } from '../../shared/terrain.ts';
+import { seaHeights } from './seabed.ts';
 import { rippleTexture } from './textures.ts';
 
 export const SUN = new THREE.Vector3(-.52, .56, .64).normalize();
@@ -17,8 +17,7 @@ export const seaUniforms = { uTime: { value: 0 }, uBed: { value: null as THREE.T
 const MAX = 12;
 
 export function makeSea() {
-  const N = 512, data = new Uint16Array(N * N);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let h = -20; for (const [a, b] of [[.25, .25], [.75, .25], [.25, .75], [.75, .75]]) h = Math.max(h, groundHeight(((i + a) / N - .5) * 2700, ((j + b) / N - .5) * 2700)); data[j * N + i] = THREE.DataUtils.toHalfFloat(h); }
+  const N = 512, data = seaHeights(N, 2700, THREE.DataUtils.toHalfFloat);
   const bed = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.HalfFloatType); bed.magFilter = bed.minFilter = THREE.LinearFilter; bed.needsUpdate = true; seaUniforms.uBed.value = bed;
 
   const S = 230, pos = new Float32Array((S + 1) ** 2 * 3), idx: number[] = [], c = (u: number) => Math.sign(u) * (Math.abs(u) * 95 + Math.abs(u) ** 4 * 3400);

@@ -1,7 +1,8 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_LIVERY, GUN_ARC, ISLANDS } from '../src/shared/content.ts';
-import { islandById } from '../src/shared/terrain.ts';
+import { chartHeights, seaHeights } from '../src/client/render/seabed.ts';
+import { islandById, groundHeight } from '../src/shared/terrain.ts';
 import { World } from '../src/shared/world.ts';
 import { Impacts, gunStatus, shoreBearing } from '../src/client/ui/instruments.ts';
 import { Input } from '../src/client/input.ts';
@@ -116,4 +117,17 @@ test('the impact report groups a ripple of hits and clears between exchanges', (
   assert.equal(hits.label(4), '');
   hits.record(5, true);
   assert.equal(hits.label(5), 'Rigging ×1');
+});
+
+test('chart and foam heights match the collision surface including coastlines', () => {
+  const n = 129, span = 2700;
+  const encode = (h: number) => Math.round((h + 20) * 100);
+  const chart = chartHeights(n, span), foam = seaHeights(n, span, encode);
+  const at = (i: number) => (i / n - .5) * span;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const k = y * n + x;
+    assert.equal(chart[k], Math.fround(groundHeight(at(x), at(y))));
+    const heights = [.25, .75].flatMap((a) => [.25, .75].map((b) => groundHeight(at(x + a), at(y + b))));
+    assert.equal(foam[k], encode(Math.max(...heights)));
+  }
 });

@@ -20,10 +20,12 @@ export const haven = (x: number, z: number, slack = 0) => PORTS.some((k) => Math
 export const islandById = (id: IslandId) => TERRAIN.find((i) => i.id === id)!;
 export const islandAt = (x: number, z: number) => TERRAIN.find((i) => Math.abs(x - i.x) < i.size / 2 && Math.abs(z - i.z) < i.size / 2);
 
+export const OPEN_SEA_HEIGHT = -14;
+
 /** Ground height (sea level = 0). Matches the Blender mesh triangle for triangle. */
 export function groundHeight(x: number, z: number): number {
   const i = islandAt(x, z);
-  if (!i) return -14;
+  if (!i) return OPEN_SEA_HEIGHT;
   const u = clamp(((x - i.x) / i.size + .5) * i.n, 0, i.n - .0001), v = clamp((-(z - i.z) / i.size + .5) * i.n, 0, i.n - .0001);
   const c = Math.floor(u), r = Math.floor(v), a = u - c, b = v - r, w = i.n + 1, h = i.h;
   const h00 = h[c * w + r], h10 = h[(c + 1) * w + r], h01 = h[c * w + r + 1], h11 = h[(c + 1) * w + r + 1];

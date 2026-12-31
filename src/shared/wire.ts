@@ -9,20 +9,49 @@ const LISTS: Lists[] = ['players', 'ships', 'mines', 'crates'];
 export interface Pack { f?: 1; k: number; t: number; w: [number, number]; l: Partial<Record<Lists, Row[]>>; gone: Partial<Record<Lists | 'shots', (string | number)[]>>; shots: Shot[]; e: Snapshot['events']; m?: Snapshot['match'] }
 
 const num = (v: number) => Math.round(v * 1000) / 1000;
-const slim = (v: unknown): unknown => (typeof v === 'number' ? num(v) : Array.isArray(v) ? v.map(slim) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, slim(x)])) : v);
+function slim(v: unknown): unknown {
+  if (typeof v === 'number') return num(v);
+  if (Array.isArray(v)) return v.map(slim);
+  if (!v || typeof v !== 'object') return v;
+  const copy: Row = {};
+  for (const k in v) copy[k] = slim((v as Row)[k]);
+  return copy;
+}
+
+/** Compare with the rounded value already on the wire. A ship's paint, a
+ * captain's clothes and most of their progress seldom change between ticks. */
+function same(v: unknown, sent: unknown): boolean {
+  if (typeof v === 'number') return num(v) === sent;
+  if (v === sent) return true;
+  if (!v || !sent || typeof v !== 'object' || typeof sent !== 'object') return false;
+  if (Array.isArray(v)) return Array.isArray(sent) && v.length === sent.length && v.every((x, i) => same(x, sent[i]));
+  if (Array.isArray(sent)) return false;
+  for (const k in v) if (!same((v as Row)[k], (sent as Row)[k])) return false;
+  for (const k in sent) if (!(k in v)) return false;
+  return true;
+}
 
 /** Remembers what was last sent, so one pack serves everybody who is up to date. */
 export class Packer {
-  private rows: Record<Lists, Map<string | number, Record<string, string>>> = { players: new Map(), ships: new Map(), mines: new Map(), crates: new Map() }; private shots = new Set<number>(); private match = '';
+  private rows: Record<Lists, Map<string | number, Row>> = { players: new Map(), ships: new Map(), mines: new Map(), crates: new Map() }; private shots = new Set<number>(); private match = '';
   /** what changed since the last call */
   next(s: Snapshot): Pack {
     const out: Pack = { k: s.tick, t: num(s.time), w: [num(s.wind.from), num(s.wind.strength)], l: {}, gone: {}, shots: [], e: slim(s.events) as Snapshot['events'] };
     for (const name of LISTS) {
-      const was = this.rows[name], now = new Map<string | number, Record<string, string>>(), changed: Row[] = [];
+      const was = this.rows[name], now = new Map<string | number, Row>(), changed: Row[] = [];
       for (const row of s[name] as unknown as Row[]) {
-        const id = row.id as string | number, old = was.get(id), text: Record<string, string> = {}, d: Row = { id }; let any = !old;
-        for (const k in row) { const v = row[k], q = typeof v === 'number' ? num(v) : v, j = typeof q === 'object' ? JSON.stringify(slim(q)) : String(q); text[k] = j; if (!old || old[k] !== j) { d[k] = typeof q === 'object' ? slim(q) : q; any = true; } }
-        if (any) changed.push(d); now.set(id, text);
+        const id = row.id as string | number, old = was.get(id), sent: Row = {}, d: Row = { id };
+        let any = false;
+        for (const k in row) {
+          const v = row[k];
+          if (old && same(v, old[k])) sent[k] = old[k];
+          else {
+            d[k] = sent[k] = slim(v);
+            any = true;
+          }
+        }
+        if (any) changed.push(d);
+        now.set(id, sent);
       }
       const gone = [...was.keys()].filter((id) => !now.has(id)); if (changed.length) out.l[name] = changed; if (gone.length) out.gone[name] = gone; this.rows[name] = now;
     }

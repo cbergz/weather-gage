@@ -183,3 +183,22 @@ test('unlocks: rank and gold open them, and anything not earned is left on the s
   assert.equal(new Set(UNLOCKS.map((u) => u.slot + u.id)).size, UNLOCKS.length); assert.equal(rankOf(0), 1); assert.equal(rankOf(xpFor(5)), 5); assert.equal(rankOf(1e9), 15); const p = profile('T', { look: { hat: 'crown', coat: 'ivory', blade: '', pet: 'dodo' }, kit: 'flask' });
   const poor = earned(newCareer(), p); assert.deepEqual(poor.look, { hat: '', coat: '', blade: '', pet: '' }); assert.equal(poor.kit, ''); const rich = earned({ xp: xpFor(4), owned: ['hat:crown', 'kit:flask'] }, p); assert.equal(rich.look!.hat, 'crown'); assert.equal(rich.look!.coat, 'ivory', 'free at that rank'); assert.equal(rich.kit, 'flask'); assert.ok(unlock('kit', 'flask')!.text); assert.equal(Object.values(ISLANDS).filter((i) => i.item).length, 6);
 });
+
+test('wire deltas detect nested changes and round only to wire precision', () => {
+  const { w, ship, p } = race(), pk = new Packer();
+  const s = w.snapshot(), me = s.players.find((x) => x.id === p('a').id)!;
+  const boat = s.ships.find((x) => x.id === ship('a').id)!;
+  const first = pk.next(s);
+  boat.cooldowns.bell = .0001;
+  assert.deepEqual(pk.next(s).l, {});
+  boat.cooldowns.bell = .001;
+  me.progress.upgrades.copper++;
+  me.progress.items.push('keg');
+  const d = pk.next(s);
+  assert.deepEqual(d.l.ships, [{ id: boat.id, cooldowns: boat.cooldowns }]);
+  assert.equal((first.l.ships!.find((q) => q.id === boat.id)!.cooldowns as typeof boat.cooldowns).bell, 0);
+  assert.ok(d.l.players?.some((q) => q.id === me.id && q.progress));
+  assert.deepEqual(pk.next(s).l, {});
+  me.progress.items.length = 0;
+  assert.ok(pk.next(s).l.players?.some((q) => q.id === me.id && q.progress));
+});

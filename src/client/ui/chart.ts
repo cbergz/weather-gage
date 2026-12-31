@@ -1,12 +1,12 @@
 import { ISLANDS, WORLD_RADIUS } from '../../shared/content.ts';
-import { groundHeight, islandById, TERRAIN } from '../../shared/terrain.ts';
+import { chartHeights } from '../render/seabed.ts';
+import { islandById, TERRAIN } from '../../shared/terrain.ts';
 import type { IslandId, ItemId, Mine, ShipState } from '../../shared/types.ts';
 
 const R = 1250, N = 1000; let base: HTMLCanvasElement | undefined;
 /** hand-inked chart of the real sea bed, drawn once */
 export function chartBase() {
-  if (base) return base; const c = (base = document.createElement('canvas')); c.width = c.height = N; const g = c.getContext('2d')!, d = g.createImageData(N, N), H = new Float32Array(N * N);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) H[y * N + x] = groundHeight((x / N - .5) * 2 * R, (y / N - .5) * 2 * R);
+  if (base) return base; const c = (base = document.createElement('canvas')); c.width = c.height = N; const g = c.getContext('2d')!, d = g.createImageData(N, N), H = chartHeights(N, 2 * R);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x, h = H[i], hx = H[i + (x < N - 1 ? 1 : 0)], hy = H[i + (y < N - 1 ? N : 0)], n = (Math.sin(x * 12.9 + y * 78.2) * 43758.5) % 1; let r = 226, q = 214, b = 180;
     if (h > 0) { const s = Math.max(-26, Math.min(26, (h - hx + h - hy) * 7)); r = 205 + s - h * .5; q = 184 + s - h * .55; b = 134 + s - h * .6; } else if (h > -3) { r = 196; q = 206; b = 184; } else if (h > -9) { r = 212; q = 211; b = 183; }
