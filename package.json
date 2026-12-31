@@ -1,0 +1,33 @@
+{
+  "name": "weather-gage",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "A man-o'-war sailing and broadsides game. Sail alone, or crew up with friends over an invite code.",
+  "scripts": {
+    "dev": "vite --open",
+    "build": "npm run typecheck && vite build",
+    "preview": "npm run build && vite preview",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
+    "assets": "blender --background --factory-startup --python blender/build.py --",
+    "deploy": "npm run typecheck && cf deploy",
+    "deploy:check": "npm run typecheck && cf deploy --dry-run"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/im-fell-english": "^5.3.1",
+    "@fontsource/im-fell-english-sc": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "cf": "^1.3.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
