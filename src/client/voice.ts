@@ -55,7 +55,11 @@ export class Voice {
 
   // ------------------------------------------------------------ our microphone
   async key(down: boolean) {
-    if (this.hold) { if (down && !this.on) await this.want(true); this.held = down; this.apply(); } else if (down) await this.want(!this.on);
+    // Key-up or blur can happen while the permission prompt is open.
+    this.held = this.hold && down;
+    if (this.hold && down && !this.on) await this.want(true);
+    else if (!this.hold && down) await this.want(!this.on);
+    else this.apply();
   }
   async want(on: boolean) {
     if (this.asking || this.dead) return; if (on && !this.mic) {

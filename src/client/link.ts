@@ -76,7 +76,19 @@ export class ClientWorld {
   }
   /** the moment on screen */
   get now() { return this.clock; }
-  drain() { const out: GameEvent[] = []; while (this.events.length && this.events[0].at <= this.clock + .001) { const { at, e } = this.events.shift()!; if (at > this.clock - 3 || KEEP.has(e.type)) out.push(e); } return out; }
+  /** With a background tab the lobby can return before another animation frame.
+   * Deliver outstanding rewards once even when the render clock never ran. */
+  drain(through = this.clock) {
+    const out: GameEvent[] = [];
+    let count = 0;
+    for (const { at, e } of this.events) {
+      if (!(at <= through + .001)) break;
+      if (at > through - 3 || KEEP.has(e.type)) out.push(e);
+      count++;
+    }
+    if (count) this.events.splice(0, count);
+    return out;
+  }
   view(dt: number): Snapshot | undefined {
     if (!this.last || !this.buf.length) return undefined; if (this.link.online) this.delay = Math.max(.09, this.delay - dt * .002);
     const goal = this.last.time - this.delay; this.clock += dt; const err = goal - this.clock; if (!(Math.abs(err) < .6)) this.clock = goal; else if (dt > 0) this.clock += err * Math.min(1, dt * (this.link.online ? 1.5 : 4));

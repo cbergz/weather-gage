@@ -51,14 +51,28 @@ class Game {
     this.stage.buildIslands(); chartBase(); this.dock.setThumbs(thumbnails()); this.ui.append(this.hud.root, this.dock.root, this.lobby.root, this.chat.root, this.pauseBox); this.wireFriends();
     this.dock.onChange = () => this.refreshPreview(); this.dock.onTab = () => { this.orbit = .7; }; this.dock.onSail = () => (this.dock.harbour ? this.leaveHarbour() : this.dock.where === 'room' ? this.openLobby() : this.setSail()); this.dock.onBuy = (id) => this.buyRefit(id); this.dock.onRepair = () => this.repair(); this.dock.onShip = (k) => this.buyShip(k);
     this.dock.onUnlock = (u) => this.buyUnlock(u); this.dock.onFriends = () => this.openLobby(); this.dock.onTry = (slot) => { const p = this.preview; if (slot === 'smoke' && p) { this.sound.start(); const L = LAYOUT[p.state.cls]; L.guns.filter((g) => g.side < 0).forEach((g, i) => setTimeout(() => { if (this.preview === p) { this.stage.fx.cannon(p.state.x + g.x, g.y, p.state.z + g.z, -1, 0, unlock('smoke', this.dock.profile.livery.smoke)?.colour); this.sound.cannon(this.camPos.x + 20, this.camPos.z); } }, i * 130)); } }; this.dock.onReset = () => { localStorage.removeItem(SAVE); location.reload(); };
-    this.input.onKey = (k) => this.key(k); this.input.onUp = (k) => { if (k === 'KeyN' || k === 'blur') void this.voice?.key(false); if (k === 'blur' && this.mode === 'sea') this.send(true); }; this.input.onUnlock = () => { if (this.mode === 'sea' && !this.chat.isOpen && performance.now() > this.quietUntil) this.pause(); }; this.hud.onMode = () => this.toggleAssist();
+    this.input.onKey = (k) => this.key(k);
+    this.input.onUp = (k) => {
+      if (k === 'KeyN' || k === 'blur') void this.voice?.key(false);
+      if (k !== 'blur' || this.mode !== 'sea') return;
+      if (this.net) this.send(true);
+      else this.pause();
+    };
+    this.input.onUnlock = () => { if (this.mode === 'sea' && !this.chat.isOpen && performance.now() > this.quietUntil) this.pause(); }; this.hud.onMode = () => this.toggleAssist();
+    addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && !e.repeat && this.mode === 'paused') {
+        e.stopImmediatePropagation();
+        this.resume();
+      }
+    }, { capture: true });
+    addEventListener('pagehide', () => { if (this.world) this.store(); });
     addEventListener('pointerdown', () => this.sound.start(), { once: true }); addEventListener('mousemove', (e) => { if (this.mode === 'dock' && e.buttons === 1 && !(e.target as HTMLElement).closest?.('.bill')) this.orbit += e.movementX * .006; });
     this.openDock(); const code = new URLSearchParams(location.search).get('game')?.toUpperCase(); if (code) { this.lobby.code = code.slice(0, 6); this.openLobby(); if (Online.last === this.lobby.code) this.joinGame(this.lobby.code); } splash.classList.add('gone'); setTimeout(() => splash.remove(), 700); let last = performance.now(); const frame = (now: number) => { requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; this.frame(dt); }; requestAnimationFrame(frame);
   }
   me(): PlayerState | undefined { return this.world?.last?.players.find((p) => p.id === this.world!.me); }
   act(act: Action) { this.world?.link.send({ t: 'act', act }); }
   /** a race has its own purse, so only a solo voyage may overwrite the saved one */
-  private store() { const p = this.me(); if (p && !this.net) this.save.progress = p.progress; const p0 = this.dock.profile; if (this.friends) { if (!this.held) this.save.race = p0.ship; this.save.profile = { ...p0, ship: this.solo }; } else this.save.profile = p0; try { localStorage.setItem(SAVE, JSON.stringify(this.save)); } catch { /* storage full or blocked: play on */ } }
+  private store() { const p = this.me(); if (p && !this.link?.online) this.save.progress = p.progress; const p0 = this.dock.profile; if (this.friends) { if (!this.held) this.save.race = p0.ship; this.save.profile = { ...p0, ship: this.solo }; } else this.save.profile = p0; try { localStorage.setItem(SAVE, JSON.stringify(this.save)); } catch { /* storage full or blocked: play on */ } }
   /** what we actually own of what we have on */
   private outfit() { return earned(this.save.career, this.dock.profile); }
   /** alone you own one ship; for races you pick one afresh, so the two are kept apart */
@@ -92,7 +106,7 @@ class Game {
   private wireFriends() {
     const L = this.lobby; L.name = this.save.profile.playerName; L.onName = (n) => { this.dock.profile = { ...this.dock.profile, playerName: n }; this.store(); }; L.onBack = () => { this.clearCode(); this.openDock(); }; L.onDock = (tab) => { this.net?.tell({ t: 'ready', on: false }); L.close(); this.mode = 'dock'; const boss = this.chief(); this.dock.skipper = !boss; this.dock.chief = boss?.name ?? ''; this.refreshPreview(); this.dock.open('room', this.save.progress, this.save.career, tab); }; L.onLeave = () => this.leaveGame(); L.onJoin = (c) => this.joinGame(c); L.tell = (m) => this.net?.tell(m);
     L.onHost = async () => { this.sound.start(); L.busy = 'Finding a berth...'; L.problem = ''; L.render(); try { const r = await fetch('/api/games', { method: 'POST' }); if (!r.ok) throw new Error(String(r.status)); L.busy = ''; this.joinGame(((await r.json()) as { code: string }).code); } catch { L.busy = ''; L.problem = 'Could not start a game. Check your connection and try again.'; L.render(); } };
-    this.chat.onSay = (to, text) => this.net?.tell({ t: 'chat', to, text }); this.chat.onClose = () => { this.quietUntil = performance.now() + 400; };
+    this.chat.onSay = (to, text) => this.net?.tell({ t: 'chat', to, text }); this.chat.onClose = () => { this.input.enabled = this.mode === 'sea'; this.quietUntil = performance.now() + 400; };
   }
   private clearCode() { if (location.search) history.replaceState(null, '', location.pathname); }
   private openLobby() { this.side(true); if (this.mode === 'dock') { this.dock.close(); this.dock.profile = this.outfit(); this.refreshPreview(); if (this.net) { this.store(); this.net.tell({ t: 'profile', ...this.card() }); } this.lobby.name = this.dock.profile.playerName; } this.mode = 'lobby'; this.hud.root.hidden = true; if (!this.preview) this.refreshPreview(); this.input.enabled = false; this.chat.root.hidden = !this.net; this.chat.place(true); this.lobby.open(); }
@@ -115,7 +129,30 @@ class Game {
   }
   private leaveGame() { Online.remember(''); this.net?.tell({ t: 'leave' }); this.voice?.close(); this.net?.close(); this.voice = undefined; this.net = undefined; this.lobby.room = undefined; this.lobby.voice = undefined; this.lobby.busy = ''; this.lobby.problem = ''; this.lobby.code = ''; this.chat.root.hidden = true; this.chat.close(); this.clearCode(); if (this.world) this.strike(); if (this.mode === 'dock') this.dock.close(); this.openLobby(); }
   /** put the sea away */
-  private strike() { if (this.mode === 'harbour') { this.clearPreview(); this.dock.close(); } this.pauseBox.hidden = true; this.input.release(); this.input.enabled = false; this.clearSea(); this.world = undefined; this.link = undefined; this.snap = undefined; this.mode = 'lobby'; this.hud.root.hidden = true; }
+  private strike() {
+    const me = this.me(), ship = this.ship(), last = this.world?.last;
+    if (last && me && ship) {
+      for (const e of this.world!.drain(last.time)) {
+        if (e.type === 'xp' || e.type === 'over') this.event(e, last, me, ship);
+      }
+      this.store();
+    }
+    if (this.mode === 'harbour') {
+      this.clearPreview();
+      this.dock.close();
+      if (this.held) this.dock.profile = { ...this.dock.profile, ship: this.held };
+      this.held = undefined;
+    }
+    this.pauseBox.hidden = true;
+    this.input.release();
+    void this.voice?.key(false);
+    this.clearSea();
+    this.world = undefined;
+    this.link = undefined;
+    this.snap = undefined;
+    this.mode = 'lobby';
+    this.hud.root.hidden = true;
+  }
 
   // ------------------------------------------------------------ dockyard
   private openDock() { this.mode = 'dock'; this.side(false); this.moor = 'meridian'; this.hud.root.hidden = true; this.lobby.close(); this.chat.root.hidden = true; this.refreshPreview(); this.dock.open('home', this.save.progress, this.save.career); this.input.enabled = false; }
@@ -134,16 +171,16 @@ class Game {
     this.sound.start(); this.dock.close(); this.dock.profile = this.outfit(); const link = new LocalLink(), world = new ClientWorld(link); link.send({ t: 'join', profile: this.dock.profile, progress: structuredClone(this.save.progress) }); link.pump(1 / 25); link.pump(1 / 25); this.enter(link, world);
   }
   private enter(link: Link, world: ClientWorld) {
-    this.sound.shanty(false); this.clearPreview(); this.link = link; this.world = world; this.mode = 'sea'; this.hud.root.hidden = false; this.stage.camera.clearViewOffset(); this.station = 'helm'; this.aboard = 0; this.rel = 0; this.pitch = -.16; this.blend = 0; this.fromPos.copy(this.stage.camera.position); this.fromLook.copy(this.camLook); this.input.enabled = true; this.input.lock(); this.store();
+    this.sound.shanty(false); this.clearPreview(); this.link = link; this.world = world; this.mode = 'sea'; this.hud.chartOpen = false; this.truce = false; this.hud.root.hidden = false; this.stage.camera.clearViewOffset(); this.station = 'helm'; this.aboard = 0; this.rel = 0; this.pitch = -.16; this.blend = 0; this.fromPos.copy(this.stage.camera.position); this.fromLook.copy(this.camLook); this.input.enabled = true; this.input.lock(); this.store();
   }
-  private openHarbour() { this.mode = 'harbour'; this.input.release(); this.input.enabled = false; this.hud.root.hidden = true; const me = this.me()!, s = this.snap!.ships.find((q) => q.id === me.shipId)!; this.tips.add('office'); this.moor = portFor(s)?.id ?? 'meridian'; this.dock.port = this.moor; this.dock.profile = { ...this.dock.profile, assist: s.assist }; this.before = JSON.stringify(this.outfit()); this.dock.hull = s.cls; this.dock.skipper = s.owner === me.id; this.dock.chief = this.snap!.players.find((q) => q.id === s.owner)?.name ?? ''; if (this.net) { this.held = this.dock.profile.ship; this.dock.profile = { ...this.dock.profile, ship: s.cls }; this.before = JSON.stringify(this.outfit()); } this.dock.survey(s); this.dock.open(this.net ? 'race' : 'harbour', me.progress, this.save.career); if (this.net) this.chat.place(true); this.refreshHarbour(); }
+  private openHarbour() { this.mode = 'harbour'; this.stopControls(); this.hud.root.hidden = true; this.hud.chartOpen = false; const me = this.me()!, s = this.snap!.ships.find((q) => q.id === me.shipId)!; this.tips.add('office'); this.moor = portFor(s)?.id ?? 'meridian'; this.dock.port = this.moor; this.dock.profile = { ...this.dock.profile, assist: s.assist }; this.before = JSON.stringify(this.outfit()); this.dock.hull = s.cls; this.dock.skipper = s.owner === me.id; this.dock.chief = this.snap!.players.find((q) => q.id === s.owner)?.name ?? ''; if (this.net) { this.held = this.dock.profile.ship; this.dock.profile = { ...this.dock.profile, ship: s.cls }; this.before = JSON.stringify(this.outfit()); } this.dock.survey(s); this.dock.open(this.net ? 'race' : 'harbour', me.progress, this.save.career); if (this.net) this.chat.place(true); this.refreshHarbour(); }
   /** the ship we prefer at home, while a race has us in another */
   private held?: Profile['ship'];
   private before = '';
   private leaveHarbour() { this.clearPreview(); this.dock.close(); const p = this.outfit(); if (JSON.stringify(p) !== this.before) this.act({ type: 'refit', profile: p }); this.dock.profile = this.held ? { ...p, ship: this.held } : p; this.held = undefined; this.mode = 'sea'; this.chat.place(false); this.hud.root.hidden = false; this.stage.camera.clearViewOffset(); this.input.enabled = true; this.input.lock(); this.store(); }
   /** alone, the world stops. With friends it sails on without you. */
   private pause() {
-    if (this.mode !== 'sea') return; this.mode = 'paused'; this.input.release(); this.store(); const b = (t: string, f: () => void, c = '') => h('button' + c, { onclick: f }, t), net = this.net, v = this.voice;
+    if (this.mode !== 'sea') return; this.mode = 'paused'; this.stopControls(); this.store(); const b = (t: string, f: () => void, c = '') => h('button' + c, { onclick: f }, t), net = this.net, v = this.voice;
     const draw = () => this.pauseBox.replaceChildren(h('div', h('h2', net ? 'Below decks' : 'Hove to'), net ? h('p', 'The sea does not wait. Invite code: ', h('b', net.code)) : null, b('Back to sea', () => this.resume(), '.go'), b('Sound: ' + (this.sound.muted ? 'off' : 'on'), () => { this.sound.toggleMute(); draw(); }), b('Dockyard music: ' + (this.sound.music ? 'on' : 'off'), () => { this.sound.toggleMusic(); draw(); }),
       ...(net && v ? [b('Microphone: ' + (v.on ? 'on' : 'off'), () => void v.want(!v.on).then(draw)), b('Talk: ' + (v.hold ? 'hold N' : 'N turns it on and off'), () => { v.hold = !v.hold; void v.key(false); draw(); }), h('label', 'Voice volume', h('input', { type: 'range', min: 0, max: 1.6, step: .1, value: v.volume, oninput: (e: Event) => { v.volume = +(e.target as HTMLInputElement).value; } })),
         ...(net.room?.members ?? []).filter((m) => m.id !== net.id).map((m) => h('div.hand', h('b', m.name), b(v.muted.has(m.id) ? 'Unmute' : 'Mute', () => { if (v.muted.has(m.id)) v.muted.delete(m.id); else v.muted.add(m.id); draw(); }, '.tiny'))), b('Copy invite link', () => { void navigator.clipboard?.writeText(this.lobby.invite()).then(() => this.hud.toast('Invite link copied', 'good')); })] : []), b(net ? 'Leave this game' : 'Return to dockyard', () => (net ? this.leaveGame() : this.quit())))); draw(); this.pauseBox.hidden = false;
@@ -153,10 +190,16 @@ class Game {
   private quit() { this.pauseBox.hidden = true; this.store(); this.clearSea(); this.world?.link.close(); this.world = undefined; this.link = undefined; this.snap = undefined; this.openDock(); }
 
   // ------------------------------------------------------------ controls
+  /** Release held actions immediately, even when the next frame will be a menu. */
+  private stopControls() {
+    this.input.release();
+    void this.voice?.key(false);
+    this.send(true);
+  }
   private toggleAssist() { const s = this.ship(); if (s) { this.act({ type: 'assist', on: !s.assist }); this.dock.profile = { ...this.dock.profile, assist: !s.assist }; } }
   private ship() { const p = this.me(); return p && this.world!.last!.ships.find((s) => s.id === p.shipId); }
   private key(k: string) {
-    if (k === 'KeyN' && this.voice) return void this.voice.key(true); if (k === 'Enter' && this.net && this.mode === 'sea') { this.input.release(); this.chat.open(); return; }
+    if (k === 'KeyN' && this.voice) return void this.voice.key(true); if (k === 'Enter' && this.net && this.mode === 'sea') { this.stopControls(); this.chat.open(); return; }
     if (k === 'Escape') { if (this.hud.chartOpen) this.hud.chartOpen = false; else if (this.mode === 'sea') this.pause(); return; } if (this.mode !== 'sea') return; const me = this.me(), s = this.ship(); if (!me || !s) return;
     switch (k) {
       case 'KeyP': if (!this.away(me)) this.act({ type: 'station', to: me.station === 'pump' ? this.wheelOrDeck(me) : 'pump' }); break;
@@ -206,7 +249,7 @@ class Game {
     this.t += dt; const { stage } = this;
     if (this.lobby.isOpen && this.t > this.lobbyAt) { this.lobbyAt = this.t + .15; this.lobby.render(); }
     if (this.mode === 'dock' || this.mode === 'lobby' || this.mode === 'harbour' || !this.world) { if (this.net) this.whileInPort(dt); this.frameDock(dt); return; }
-    const live = this.mode === 'sea' || !!this.net; if (live) { this.send(); this.link!.pump(dt); } const s = this.world.view(live ? dt : 0); if (!s) return; this.snap = s; const me = s.players.find((p) => p.id === this.world!.me), ship = me && s.ships.find((q) => q.id === me.shipId); if (!me || !ship) return;
+    const live = this.mode === 'sea' || !!this.net; if (live) { if (this.input.enabled) this.send(); this.link!.pump(dt); } const s = this.world.view(live ? dt : 0); if (!s) return; this.snap = s; const me = s.players.find((p) => p.id === this.world!.me), ship = me && s.ships.find((q) => q.id === me.shipId); if (!me || !ship) return;
     const wx = -fwdX(s.wind.from) * 5 * s.wind.strength, wz = -fwdZ(s.wind.from) * 5 * s.wind.strength; const deck = s.ships.find((q) => q.id === me.aboard) ?? ship; if (this.mode === 'sea') this.look(me, ship, deck, dt); this.sync(s, me, dt); this.cameraFor(s, me, ship, deck, dt); this.aimFor(s, me, ship); for (const e of this.world.drain()) this.event(e, s, me, ship); const truce = !!s.match?.truce; if (this.truce && !truce && !s.match?.winner) { this.hud.toast('The guns are unlocked!', 'good'); this.sound.bell(); } this.truce = truce;
     const f = me.station === 'ashore' || me.station === 'swim' ? { x: me.px, z: me.pz } : deck; stage.shadowSize(me.station === 'ashore' || me.station === 'swim' || me.station === 'deck' ? 46 : 60 + LAYOUT[ship.cls].length); const found = this.found(s, me); this.markPrize(s, ship); stage.update(live ? dt : 0, s.time, f, wx, wz, found); if (this.voice) { const spots = new Map<string, Spot>(); for (const p of s.players) if (!p.bot && s.ships.some((q) => q.id === p.shipId)) spots.set(p.id, standing(s, p)); this.voice.update(dt, { ...(spots.get(me.id) ?? ship), yaw: this.yaw }, spots); } this.sound.listener(stage.camera.position.x, stage.camera.position.z, this.yaw); this.sound.setWind(clamp(Math.abs(ship.speed) / 14));
     if ((this.creak -= dt) < 0) { this.creak = 3 + Math.random() * 6; if (me.station !== 'ashore') this.sound.creak(); }
