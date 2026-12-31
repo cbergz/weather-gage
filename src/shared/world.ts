@@ -13,6 +13,8 @@ import type { Island } from './terrain.ts';
 import type { Action, AmmoId, CaptainId, Crate, CrewState, GameEvent, IslandId, ItemId, Livery, MatchState, Mine, PlayerInput, PlayerState, Profile, Progress, Role, ShipClassId, ShipState, Shot, Side, Snapshot, ToolId, TreasureState, UpgradeId, Wind } from './types.ts';
 
 export { deckAt, hullHalf } from './feet.ts';
+/** Beyond the traverse stop the guns fire at the limit until the aim is this far off the beam. */
+export const GUN_LIMIT = GUN_ARC + .35;
 export const CHEST_GUARD_RANGE = 30;
 export const TICK = 1 / 30;
 export const idleInput = (): PlayerInput => ({ x: 0, y: 0, trim: 0, aimYaw: 0, aimPitch: 0, fire: false, shoot: false, run: false, jump: false });
@@ -616,7 +618,7 @@ export class World {
   /** Fire the whole broadside in a ripple. Only reachable from the 'guns' branch of stepPlayer. */
   private fire(p: PlayerState, s: ShipState, side: Side) {
     if (s.reload[side] > 0 || this.match?.truce) return;
-    const beam = side === 'port' ? -Math.PI / 2 : Math.PI / 2, rel = wrap(p.aimYaw - s.heading - beam); if (Math.abs(rel) > GUN_ARC + .35) return;
+    const beam = side === 'port' ? -Math.PI / 2 : Math.PI / 2, rel = wrap(p.aimYaw - s.heading - beam); if (Math.abs(rel) > GUN_LIMIT) return;
     const yaw = clamp(rel, -GUN_ARC, GUN_ARC) + beam, elev = clamp(p.aimPitch, ELEVATION.min, ELEVATION.max), sgn = side === 'port' ? -1 : 1, foe = p.bot ? .55 : SHIPS[s.cls].shot;
     let n = 0; LAYOUT[s.cls].guns.forEach((g, k) => { if (g.side === sgn) this.pending.push({ at: this.time + n++ * .055 + this.rng.next() * .05, ship: s.id, gun: k, yaw: yaw + this.rng.range(-.016, .016), elev: elev + this.rng.range(-.01, .01), ammo: s.ammo, power: foe, reach: p.bot ? 1 : SHIPS[s.cls].reach }); });
     s.reload[side] = s.reloadTime; s.calm = 0; s.grace = 0; if (s.ammo !== 'round') { s.cooldowns[s.ammo] = REFRESH[s.ammo]; s.ammo = 'round'; } // the special shot was all in that broadside

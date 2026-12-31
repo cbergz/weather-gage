@@ -1,5 +1,9 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { DEFAULT_LIVERY, GUN_ARC, ISLANDS } from '../src/shared/content.ts';
+import { islandById } from '../src/shared/terrain.ts';
+import { World } from '../src/shared/world.ts';
+import { Impacts, gunStatus, shoreBearing } from '../src/client/ui/instruments.ts';
 import { Input } from '../src/client/input.ts';
 import { Voice } from '../src/client/voice.ts';
 import { ClientWorld, LocalLink, type Online } from '../src/client/link.ts';
@@ -70,4 +74,46 @@ test('a tab that misses the last frames can collect pending rewards exactly once
   assert.deepEqual(client.drain(), []);
   assert.deepEqual(client.drain(client.last!.time).map((e) => e.type), ['xp', 'over']);
   assert.deepEqual(client.drain(client.last!.time), []);
+});
+
+test('the compass switches from chest to pier, then to the actual ship in the water', () => {
+  const w = new World(5);
+  w.spawnBots = false;
+  const p = w.join('a', { playerName: 'Ann', captain: 'nelson', livery: DEFAULT_LIVERY.nelson, ship: 'brig', assist: true });
+  const ship = w.ships.get(p.shipId)!;
+  assert.equal(shoreBearing(p, ship, [], 0), undefined);
+  const i = islandById('zephyr'), item = ISLANDS[i.id].item!;
+  p.station = 'ashore'; p.island = i.id;
+  [p.px, p.pz] = i.dock;
+  const chest = shoreBearing(p, ship, [], 0)!;
+  assert.equal(chest.label, 'Chest');
+  assert.ok(chest.angle < 0);
+  assert.equal(shoreBearing(p, ship, [item], 0)?.label, 'Pier');
+  p.loot = item;
+  [p.px, p.pz] = i.treasure;
+  const pier = shoreBearing(p, ship, [], 0)!;
+  assert.equal(pier.label, 'Pier');
+  assert.ok(pier.angle > 0);
+  assert.equal(pier.distance, chest.distance);
+  p.station = 'swim'; p.island = null;
+  ship.x = p.px + 3; ship.z = p.pz + 4;
+  assert.equal(shoreBearing(p, ship, [], 0)?.distance, 5);
+});
+
+test('gun guidance distinguishes truce, changing posts, reloading and the traverse stops', () => {
+  assert.match(gunStatus('port', 0, 0, .5, 1.01).text, /Truce · 2/);
+  assert.equal(gunStatus('port', 0, 0, .2, 0).ready, false);
+  assert.match(gunStatus('starboard', 0, .01, 0, 0).text, /Reloading 0.1/);
+  assert.equal(gunStatus('port', GUN_ARC, 0, 0, 0).ready, true);
+  assert.match(gunStatus('port', GUN_ARC + .12, 0, 0, 0).text, /limit · Aim left/);
+  assert.match(gunStatus('port', -2, 0, 0, 0).text, /Aim right/);
+});
+
+test('the impact report groups a ripple of hits and clears between exchanges', () => {
+  const hits = new Impacts();
+  hits.record(2, true); hits.record(2.2, false); hits.record(2.5, false);
+  assert.equal(hits.label(3), 'Hull ×2 · Rigging ×1');
+  assert.equal(hits.label(4), '');
+  hits.record(5, true);
+  assert.equal(hits.label(5), 'Rigging ×1');
 });

@@ -69,7 +69,7 @@ button.tiny { padding: 3px 9px; font-size: 14px; background: rgba(255, 252, 240,
 .hud { position: absolute; inset: 0; text-shadow: 0 1px 3px rgba(6, 18, 26, .75); } .hud .track { height: 8px; }
 .tl { position: absolute; left: 22px; top: 18px; width: 300px; } .purse { font-size: 19px; } .purse b { font: 30px var(--caps); } .coin { display: inline-block; width: 19px; height: 19px; margin-right: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9a8, #d99a2b 60%, #8f5d12); vertical-align: -2px; }
 .relics { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; } .relics span { padding: 1px 9px; font-size: 14px; background: var(--night); color: rgba(244, 234, 210, .6); border-radius: 3px; } .relics .got { background: var(--brass); color: var(--ink); text-shadow: none; font-weight: 700; } .goal { font: italic 17px var(--old); }
-.top { position: absolute; top: 0; left: 50%; transform: translateX(-50%); padding: 8px 40px 6px; background: linear-gradient(90deg, transparent, rgba(14, 30, 42, .62) 25%, rgba(14, 30, 42, .62) 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); } .top canvas { display: block; } .tr { position: absolute; right: 22px; top: 18px; text-align: center; } .tr canvas { display: block; border-radius: 50%; box-shadow: 0 0 0 4px #5a4023, 0 0 0 6px var(--brass), 0 6px 18px rgba(4, 16, 24, .5); margin-bottom: 14px; }
+.top { position: absolute; top: 0; left: 50%; transform: translateX(-50%); padding: 8px 40px 6px; background: linear-gradient(90deg, transparent, rgba(14, 30, 42, .62) 25%, rgba(14, 30, 42, .62) 75%, transparent); mask-image: linear-gradient(#000 90%, transparent); } .top canvas { display: block; } .tr { position: absolute; right: 22px; top: 18px; text-align: center; } .tr canvas { display: block; border-radius: 50%; box-shadow: 0 0 0 4px #5a4023, 0 0 0 6px var(--brass), 0 6px 18px rgba(4, 16, 24, .5); margin-bottom: 14px; }
 .bl { position: absolute; left: 18px; bottom: 14px; display: flex; align-items: flex-end; gap: 12px; } .dial-text { padding-bottom: 18px; font: 22px/1.15 var(--caps); } .dial-text div { font: 500 18px 'Alegreya Sans', sans-serif; } .dial-text b { font-size: 27px; font-variant-numeric: tabular-nums; } .mode { pointer-events: auto; background: none; border: 0; padding: 0; font-size: 14.5px; color: var(--brass); text-shadow: inherit; }
 .xp { display: flex; align-items: center; gap: 9px; font-size: 14.5px; } .xp .track { width: 92px; height: 5px !important; } .xp i { background: #8fd3e8; }
 .race { margin: 8px 0 6px; padding: 7px 11px 8px; background: var(--night); border-radius: 6px; } .clock { display: block; font: 27px/1 var(--caps); font-variant-numeric: tabular-nums; margin-bottom: 4px; } .clock.late { color: #ffb08f; } .crewline { display: flex; align-items: center; font-size: 15px; line-height: 1.5; opacity: .85; } .crewline span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .crewline.mine { opacity: 1; font-weight: 700; } .crewline em { font-size: 13px; color: #ffd98a; margin-right: 8px; } .gone-crew { opacity: .4; text-decoration: line-through; } .race .pips { margin: 0; } .race .pips i { width: 13px; height: 9px; background: rgba(244, 234, 210, .2); } .race .pips i.on { background: var(--crew); }
@@ -89,10 +89,10 @@ button.tiny { padding: 3px 9px; font-size: 14px; background: rgba(255, 252, 240,
 .label.captain { width: 260px; font-size: 19px; white-space: nowrap; } .label.captain .track { width: 110px; height: 7px; } .label.captain.aiming span { color: #ffb199; } .label.captain.aiming span::after { content: ' takes aim'; }
 .duel { display: flex; align-items: center; gap: 16px; padding: 7px 14px; background: var(--night); border-radius: 6px; font-size: 15px; } .duel > div { display: flex; align-items: center; gap: 7px; } .duel kbd { margin: 0; } .duel .vital .track { width: 150px; height: 10px; } .duel .vital i { background: #7cc48f; } .duel .pistol span { min-width: 66px; text-align: left; } .duel .pistol .track { width: 70px; } .duel .pistol i { background: #93826a; } .duel .pistol i.ready { background: var(--brass); }
 .hurt { position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(190, 30, 20, .85); opacity: 0; } .hurt.on { animation: hurt .5s; } @keyframes hurt { from { opacity: 1; } }
-.chart { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 20px 24px; text-align: center; color: var(--ink); text-shadow: none; background: var(--paper2); border: 1px solid #6b4c29; box-shadow: 0 24px 70px rgba(4, 16, 24, .6); } .chart h2 { font-size: 32px; } .chart canvas { display: block; margin: 8px 0; width: min(760px, 74vh) !important; height: min(760px, 74vh) !important; border: 1px solid #6b4c29; }
+.chart { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 20px 24px; text-align: center; color: var(--ink); text-shadow: none; background: var(--paper2); border: 1px solid #6b4c29; box-shadow: 0 24px 70px rgba(4, 16, 24, .6); } .chart h2 { font-size: 32px; } .chart canvas { display: block; margin: 8px 0; width: min(760px, 74vh, calc(100vw - 64px), calc(100vh - 175px)) !important; height: auto !important; border: 1px solid #6b4c29; }
 .overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; background: rgba(8, 20, 30, .55); } .overlay h2 { font-size: 58px; } .overlay p { font-size: 20px; }
-.pause { position: absolute; inset: 0; display: grid; place-content: center; background: rgba(8, 20, 30, .5); pointer-events: auto; } .pause > div { display: grid; gap: 10px; width: 330px; padding: 34px; text-align: center; color: var(--ink); background: var(--paper); outline: 3px double #6b4c29; outline-offset: -10px; } .pause h2 { font-size: 36px; margin-bottom: 6px; } input[type=range], input[type=checkbox] { accent-color: var(--sea); } .pause label { display: grid; gap: 4px; font-size: 15px; } .pause .hand { display: flex; align-items: center; justify-content: space-between; } .pause button.tiny { font: 14px 'Alegreya Sans', sans-serif; padding: 3px 10px; } .pause button { padding: 10px; font: 20px var(--caps); background: none; border: 1px solid var(--ink); } .pause button:hover { background: rgba(44, 29, 18, .08); } .pause button.go { background: var(--red); border-color: var(--red); color: #fff4de; }
-@media (max-width: 1080px) { .top canvas { width: 380px !important; height: auto !important; } .br { width: 270px; } .chip { font-size: 11.5px; } .dial-text { display: none; } }
+.pause { position: absolute; inset: 0; display: grid; place-content: center; background: rgba(8, 20, 30, .5); pointer-events: auto; } .pause > div { display: grid; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; gap: 10px; width: 330px; padding: 34px; text-align: center; color: var(--ink); background: var(--paper); outline: 3px double #6b4c29; outline-offset: -10px; } .pause h2 { font-size: 36px; margin-bottom: 6px; } input[type=range], input[type=checkbox] { accent-color: var(--sea); } .pause label { display: grid; gap: 4px; font-size: 15px; } .pause .hand { display: flex; align-items: center; justify-content: space-between; } .pause button.tiny { font: 14px 'Alegreya Sans', sans-serif; padding: 3px 10px; } .pause button { padding: 10px; font: 20px var(--caps); background: none; border: 1px solid var(--ink); } .pause button:hover { background: rgba(44, 29, 18, .08); } .pause button.go { background: var(--red); border-color: var(--red); color: #fff4de; }
+@media (max-width: 1080px) { .top canvas { width: 380px !important; height: auto !important; } .br { width: 270px; } .chip { font-size: 11.5px; } }
 @media (max-height: 720px) { .bill { padding: 22px 26px 20px; top: 10px; bottom: 10px; } .bill h1 { font-size: 38px; } .bl canvas { width: 160px !important; height: 160px !important; } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } }
 
@@ -118,3 +118,48 @@ fieldset:has(.arms) { margin-top: 16px; }
 /* down a rifle's telescope */
 .scope { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 37vmin, rgba(4, 7, 9, .55) 39.5vmin, #06090b 41vmin); } .scope::before, .scope::after { content: ''; position: absolute; left: 50%; top: 50%; background: rgba(8, 10, 12, .85); } .scope::before { width: 78vmin; height: 1.5px; margin: -.75px -39vmin; } .scope::after { width: 1.5px; height: 78vmin; margin: -39vmin -.75px; }
 .scope i { position: absolute; left: 50%; top: 50%; width: 82vmin; height: 82vmin; margin: -41vmin; border: 1.1vmin solid #8d6a2b; border-radius: 50%; box-shadow: inset 0 0 0 .3vmin #d8ab52, 0 0 0 .3vmin #4d3813; } .scope small { position: absolute; left: calc(50% + 14px); top: calc(50% + 12px); font: 700 17px 'Alegreya Sans', sans-serif; } .scope.on::before, .scope.on::after { background: #ff5136; }
+
+/* Keep the sight clear between the hit report and the status of the active guns. */
+.broadside, .strikes {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  background: var(--night);
+  border-radius: 4px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.broadside { top: calc(50% + 34px); }
+.broadside.ready { color: #ffe6a0; }
+.strikes { bottom: calc(50% + 38px); color: var(--ink); background: var(--brass); text-shadow: none; }
+.chart p { margin: 0 auto; max-width: 54ch; text-wrap: balance; }
+.chart canvas { margin-inline: auto; }
+.mid { width: min(490px, 100vw - 720px); }
+.prompt, .post, .duel { flex-wrap: wrap; justify-content: center; }
+.hud:has(.broadside:not([hidden])) .found { padding: 16px 24px; top: 80px; }
+.hud:has(.broadside:not([hidden])) .found h2 { font-size: 25px; }
+@media (max-width: 1220px) {
+  .bl { flex-direction: column; align-items: center; gap: 4px; }
+  .dial-text { text-align: center; padding: 0; font-size: 18px; }
+  .dial-text b { font-size: 21px; }
+  .bl canvas { width: 160px !important; height: 160px !important; }
+  .chat:not(.lobby) { bottom: 262px; }
+  .mid { left: calc(50% - 60px); width: min(480px, 100vw - 590px); }
+  .post { font-size: 17px; gap: 6px; }
+  .seat { padding-inline: 8px; }
+  .duel { gap: 8px; }
+  .duel .vital .track { width: 80px; }
+}
+@media (max-width: 1080px) {
+  .mid { left: calc(50% - 48px); width: max(240px, 100vw - 510px); }
+  .tip, .prompt { font-size: 16px; }
+  .tl { width: 240px; }
+  .tr canvas { width: 146px !important; height: 146px !important; }
+}
+@media (max-height: 620px) {
+  .mid { bottom: 10px; gap: 4px; }
+  .bl canvas { width: 128px !important; height: 128px !important; }
+  .chart { padding-block: 10px; }
+}
