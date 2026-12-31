@@ -13,8 +13,10 @@ export class Stage {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(58, 1, .25, 5200); sun = new THREE.DirectionalLight('#fff0d6', 3.5);
   sea; sky; fx = new Particles(); balls = new Balls(); arc = new AimArc(); chests: Chest[] = []; private spins: THREE.Object3D[] = []; private vents: THREE.Vector3[] = []; private gulls: { o: THREE.Object3D; l: THREE.Object3D; r: THREE.Object3D; cx: number; cz: number; rad: number; h: number; p: number; v: number }[] = []; private t = 0; private acc = 0;
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); const r = this.renderer; r.setPixelRatio(Math.min(devicePixelRatio, 1.75)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = .96;
+  lowResolution: boolean;
+  constructor(canvas: HTMLCanvasElement, lowResolution = false) {
+    this.lowResolution = lowResolution;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = .96;
     const { scene, sun } = this; scene.fog = new THREE.Fog(HAZE, 260, 2300); this.sky = makeSky(); this.sea = makeSea();
     const env = new THREE.Scene(); env.add(this.sky); const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(env, 0, .1, 100).texture; scene.environmentIntensity = .62; pm.dispose(); scene.add(this.sky);
     scene.add(this.sea.mesh, new THREE.HemisphereLight('#cfe9ff', '#8a7a58', .75), sun, sun.target, this.fx.mesh, this.balls.mesh, this.arc.root);
@@ -25,7 +27,14 @@ export class Stage {
   private chimneys: THREE.Vector3[] = [];
   private span = 0;
   shadowSize(s: number) { if (Math.abs(s - this.span) < 2) return; this.span = s; const c = this.sun.shadow.camera; c.left = c.bottom = -s; c.right = c.top = s; c.updateProjectionMatrix(); }
-  resize() { this.renderer.setSize(innerWidth, innerHeight); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
+  resize() {
+    const w = Math.max(innerWidth, 1), h = Math.max(innerHeight, 1);
+    // Limit only the WebGL surface. Keep the chart, labels and sights sharp.
+    const ratio = this.lowResolution ? Math.min(devicePixelRatio * .8, 1, Math.sqrt(1_440_000 / (w * h))) : Math.min(devicePixelRatio, 1.75);
+    this.renderer.setDrawingBufferSize(w, h, ratio);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
 
   buildIslands() {
     for (const i of TERRAIN) {

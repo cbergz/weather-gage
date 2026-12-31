@@ -34,8 +34,13 @@ export class ShipView {
       if (/^brace_\d/.test(o.name)) this.braces.push(o); if (/^sail_/.test(o.name)) this.sails.push({ o, tier: +o.name.split('_')[2] }); if (/^jib_/.test(o.name)) this.jibs.push(o);
       if (o.name === 'spanker') this.spanker = o; if (o.name === 'spanker_sail') this.spankSail = o; if (o.name === 'wheel') this.wheel = o;
     });
-    for (const p of parts(prop('cannon'))) { const im = new THREE.InstancedMesh(p.geo, p.mat, L.guns.length); im.castShadow = true; im.frustumCulled = false; this.guns.push(im); this.gunParts.push(p.m); this.hull.add(im); this.own.push(im); }
-    this.placeGuns(); { const o = prop('pump'); o.position.set(0, deckAt(cls, PUMP[cls]).y, -PUMP[cls]); this.brake = o.getObjectByName('pump_brake'); this.hull.add(o); }
+    for (const p of parts(prop('cannon'))) { const im = new THREE.InstancedMesh(p.geo, p.mat, L.guns.length); im.castShadow = true; this.guns.push(im); this.gunParts.push(p.m); this.hull.add(im); this.own.push(im); }
+    this.placeGuns();
+    for (const im of this.guns) {
+      im.computeBoundingSphere();
+      im.boundingSphere!.radius += 1; // allow for recoil without recalculating every frame
+    }
+    { const o = prop('pump'); o.position.set(0, deckAt(cls, PUMP[cls]).y, -PUMP[cls]); this.brake = o.getObjectByName('pump_brake'); this.hull.add(o); }
     // name board across the stern
     const nt = nameTexture(l.name), nm = new THREE.MeshStandardMaterial({ map: nt, transparent: true, roughness: .5, metalness: .2, emissive: '#6b4a12', emissiveIntensity: .35 }), np = new THREE.Mesh(new THREE.PlaneGeometry(L.nameplate.w, L.nameplate.w * .156), nm); np.position.set(0, L.nameplate.y, L.nameplate.z + .06); np.rotation.x = .08; this.hull.add(np); this.own.push(nt, nm, np.geometry);
     const ft = flagTexture(l.flag); this.own.push(ft); const size = .06 * L.length + 1.1;
@@ -65,8 +70,8 @@ uniform float uTorn; float hh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1
   }
   private time = { value: 0 };
   private placeGuns() {
-    const L = LAYOUT[this.cls], s = GUN[this.cls], a = new THREE.Matrix4(), b = new THREE.Matrix4();
-    L.guns.forEach((g, i) => { const r = this.recoil[i], x = g.x - g.side * (.42 * s + r * .85); a.makeRotationY(g.side > 0 ? 0 : Math.PI).scale(new THREE.Vector3(s, s, s)).setPosition(x, g.y, g.z); this.guns.forEach((im, k) => im.setMatrixAt(i, b.multiplyMatrices(a, this.gunParts[k]))); });
+    const L = LAYOUT[this.cls], s = GUN[this.cls], a = new THREE.Matrix4(), b = new THREE.Matrix4(), scale = new THREE.Vector3(s, s, s);
+    L.guns.forEach((g, i) => { const r = this.recoil[i], x = g.x - g.side * (.42 * s + r * .85); a.makeRotationY(g.side > 0 ? 0 : Math.PI).scale(scale).setPosition(x, g.y, g.z); this.guns.forEach((im, k) => im.setMatrixAt(i, b.multiplyMatrices(a, this.gunParts[k]))); });
     for (const im of this.guns) im.instanceMatrix.needsUpdate = true;
   }
   fired(x: number, z: number, side: Side) { // nearest gun to the muzzle flash

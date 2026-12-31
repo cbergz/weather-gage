@@ -18,7 +18,8 @@ export class Dockyard {
   constructor(public profile: Profile) {}
   setThumbs(t: Record<string, string>) { this.thumbs = t; this.render(); }
   open(where: Where, progress: Progress, career: Career, tab: Tab = where === 'harbour' || where === 'race' ? 'refit' : 'captain') { this.where = where; this.progress = progress; this.career = career; this.tab = tab; this.root.hidden = false; this.render(); this.onTab(); }
-  close() { this.root.hidden = true; }
+  private renameTimer = 0;
+  close() { clearTimeout(this.renameTimer); this.root.hidden = true; }
   /** what the carpenters see: drawn again only when it changes anything on the page */
   survey(s: { hull: number; hullMax: number; calm: number }) { const k = () => [this.bill, this.shaken, this.sound].join(), was = k(); this.timbers = { hull: s.hull, hullMax: s.hullMax, calm: s.calm }; if (!this.root.hidden && this.harbour && k() !== was) this.render(); }
   private get bill() { return this.harbour ? repairCost(this.timbers) : 0; }
@@ -50,17 +51,22 @@ export class Dockyard {
       h('div.detail', h('h2', s.name), h('p', s.blurb), bar('Speed', s.speed / 18, Math.round(s.speed * .82) + ' kn'), bar('Turning', s.turn / .8, Math.round(s.turn * 57) + '°/s'), bar('Hull', s.hull / 600, String(s.hull)), bar('Broadside', L.guns.length * s.shot / 56, L.guns.length / 2 + ' guns'), bar('Hit damage', s.shot / 2, String(Math.round(AMMO.round.hull * s.shot))), bar('Reload', 3.2 / s.reload, s.reload + ' s'), bar('Upwind', 36 / (s.closest * 57.3), Math.round(s.closest * 57.3) + '°')));
   }
   private livery() {
-    const l = this.profile.livery, name = h<HTMLInputElement>('input', { type: 'text', maxlength: 22, value: l.name, 'aria-label': 'Ship name', 'data-f': 'name' }); let t = 0;
-    name.oninput = () => { clearTimeout(t); t = window.setTimeout(() => { this.profile = { ...this.profile, livery: { ...this.profile.livery, name: name.value.trim() || DEFAULT_LIVERY[this.profile.captain].name } }; this.onChange(); }, 250); };
+    const l = this.profile.livery, name = h<HTMLInputElement>('input', { type: 'text', maxlength: 22, value: l.name, 'aria-label': 'Ship name', 'data-f': 'name' });
+    name.oninput = () => {
+      // Set sail uses the name immediately. Only rebuilding the preview can wait.
+      this.profile = { ...this.profile, livery: { ...this.profile.livery, name: name.value.trim() || DEFAULT_LIVERY[this.profile.captain].name } };
+      clearTimeout(this.renameTimer);
+      this.renameTimer = window.setTimeout(() => this.onChange(), 250);
+    };
     const paint = (k: 'hull' | 'stripe' | 'sail', label: string) => h('fieldset', h('legend', label), h('div.swatches', ...PAINT[k].map((c) => h('button.swatch' + (l[k] === c ? '.on' : ''), { style: 'background:' + c, 'aria-label': label + ' ' + c, 'aria-pressed': l[k] === c, 'data-f': k + c, onclick: () => this.change({}, { [k]: c }) })), h('input.swatch', { type: 'color', value: l[k], 'aria-label': label + ', any colour', onchange: (e: Event) => this.change({}, { [k]: (e.target as HTMLInputElement).value }) })));
     const pick = (k: 'emblem' | 'flag' | 'figurehead', label: string, ids: readonly string[], draw?: (g: CanvasRenderingContext2D, id: string) => void) => h('fieldset', h('legend', label), h('div.picks', ...ids.map((id) => { let art: HTMLElement | null = null; if (draw) { const [c, g] = hidpi(60, 40); draw(g, id); art = c; } else if (this.thumbs['fig_' + id]) art = h('img', { src: this.thumbs['fig_' + id], alt: '' }); return h('button.pick' + (l[k] === id ? '.on' : ''), { 'aria-pressed': l[k] === id, title: LABEL[id], 'data-f': k + id, onclick: () => this.change({}, { [k]: id }) }, art, h('span', LABEL[id])); })));
     return h('div.livery', h('fieldset', h('legend', 'Ship name'), name), paint('hull', 'Hull'), paint('stripe', 'Gun stripe'), paint('sail', 'Sails'), pick('emblem', 'Sail emblem', EMBLEMS, (g, id) => { if (id !== 'none') { g.translate(30, 20); g.scale(.36, .36); drawEmblem(g, id, '#3a2718', '#ecdfc0'); } }), pick('flag', 'Flag', FLAGS, (g, id) => drawFlag(g, id, 60, 40)), pick('figurehead', 'Figurehead', FIGUREHEADS.filter((f) => { const u = UNLOCKS.find((x) => x.slot === 'figurehead' && x.id === f); return !u || owns(this.career, u) || l.figurehead === f; })));
   }
   private sailing() {
-    const a = this.profile.assist, row = (k: string[], t: string) => h('tr', h('td', ...k.map(key)), h('td', t));
+    const a = this.profile.assist;
     return h('div', h('div.modes', h('button.modecard' + (a ? '.on' : ''), { 'data-f': 'm1', 'aria-pressed': a, onclick: () => this.change({ assist: true }) }, h('h3', 'Assisted'), h('p', 'The crew trims the sails to the wind. You just steer. You can point anywhere, even upwind, though slowly.')), h('button.modecard' + (a ? '' : '.on'), { 'data-f': 'm2', 'aria-pressed': !a, onclick: () => this.change({ assist: false }) }, h('h3', 'Manual'), h('p', 'You haul the yards yourself. Match the gold marks on the dial. Trim well and you outrun any assisted ship; point into the wind and you stop dead.'))),
       h('p.rule', 'One captain, one job: at the helm you steer, at the guns you fire. Never both. Leave the wheel hard over and the ship keeps turning while you shoot.'),
-      h('table', h('tbody', row(['A', 'D'], 'Steer'), row(['W', 'S'], 'More sail, less sail'), row(['Q', 'E'], 'Haul the yards (manual)'), row(['G'], 'Swap between helm and guns'), row(['P'], 'Man the pump: puts out fires, and mends the hull very slowly, to ' + MEND.most * 100 + '%'), row(['Mouse'], 'Look and aim'), row(['Click', 'Space'], 'Fire the broadside'), row(['Click', 'E'], 'On foot: the cutlass'), row(['Space'], 'On foot: jump, over the rail or on to another ship'), row(['Shift'], 'Run, for a longer jump'), row(['R'], 'Pistol, on foot (or right mouse)'), row(['V'], 'Sniper rifle, on foot: telescope up or down. Click or R fires'), row(['F'], 'Leave the wheel, throw grapnels, go ashore, open chests, man a post'), row(['1', '2', '3'], 'Round shot, or a broadside of chain or heated'), row(['Z', 'X', 'C'], 'Horn, keg, kraken bell'), row(['V'], 'At the wheel or the guns: zoom in or out'), row(['B'], 'Anchor; or back to your ship from the water or another deck'), row(['T'], 'Assisted or manual'), row(['M'], 'Chart'), row(['Enter'], 'Chat (with friends)'), row(['N'], 'Microphone (with friends)'), row(['Esc'], 'Pause'))));
+      controls());
   }
   /** what we would pay, or get back, to change into this ship: the yard mends the old one first, at our cost */
   private diff(k: ShipClassId) { return HULL_PRICE[k] - HULL_PRICE[(this.harbour && this.hull) || this.profile.ship] + this.bill; }
@@ -94,4 +100,37 @@ export class Dockyard {
       ...(Object.keys(UPGRADES) as UpgradeId[]).map((k) => { const u = UPGRADES[k], lvl = have[k], cost = refitCost(k, lvl, race); return h('div.upgrade', h('div', h('h3', u.name), h('p', u.text), h('div.pips', { 'aria-label': 'level ' + lvl + ' of ' + u.cost.length }, ...u.cost.map((_, i) => h('i' + (i < lvl ? '.on' : ''))))), h('div.buys', room && lvl ? h('button.less', { 'data-f': 'd-' + k, 'aria-label': 'One level less of ' + u.name, onclick: () => set(k, lvl - 1) }, 'Undo') : null, h('button', { 'data-f': 'u-' + k, disabled: cost === undefined || gold < cost || (race && !this.skipper), onclick: () => (room ? set(k, lvl + 1) : this.onBuy(k)) }, cost === undefined ? 'Finished' : cost + ' gold'))); }),
       h('p.rule', room ? 'This is how you start every race. Nobody starts with everything: win the rest by beating other ships. You are the captain, so what you choose here goes for everyone aboard.' : race && !this.skipper ? 'Only the captain spends the ship\'s gold. That is ' + this.chief + ': say what you would like.' : race ? 'Upgrades last for this race. You can still be shot at.' : 'Every port marked with an anchor on the chart can do this work. Your gold, treasures and upgrades come with you.'), race ? null : h('button.plain', { onclick: () => { if (confirm('Start over? This clears your gold, treasures, upgrades, rank and everything from the Stores.')) this.onReset(); } }, 'Start a new career'));
   }
+}
+
+/** The dockyard and the pause menu share the same reference. */
+export function controls() {
+  const row = (keys: string[], action: string) => h('tr', h('td', ...keys.map(key)), h('td', action));
+  return h('table.controls', h('tbody',
+    row(['A', 'D'], 'Steer'),
+    row(['W', 'S'], 'Make sail or slow down'),
+    row(['B'], 'Drop or weigh anchor'),
+    row(['M'], 'Open or stow the chart'),
+    row(['H'], 'Visit the shipyard at a port'),
+    row(['Mouse'], 'Look and aim. Drag if the cursor is free'),
+    row(['Wheel'], 'Move the camera closer or farther away'),
+    row(['V'], 'Zoom at the helm or guns'),
+    row(['G'], 'Switch between helm and guns'),
+    row(['Click', 'Space'], 'Fire a broadside'),
+    row(['1', '2', '3'], 'Round, chain or heated shot'),
+    row(['Z', 'X', 'C'], 'Horn, powder keg or Kraken Bell'),
+    row(['P'], 'Man the pump to fight fires and mend up to ' + MEND.most * 100 + '% hull'),
+    row(['T'], 'Toggle assisted sailing'),
+    row(['Q', 'E'], 'Haul the yards in manual sailing'),
+    row(['F'], 'Leave the wheel, take a post, throw grapnels, land or open a chest'),
+    row(['WASD'], 'Walk or swim'),
+    row(['Shift'], 'Run or swim faster'),
+    row(['Space'], 'Jump, including over the rail'),
+    row(['Click', 'E'], 'Swing the cutlass'),
+    row(['R'], 'Fire your sidearm. Right click also fires the pistol'),
+    row(['V'], 'Raise or lower the rifle scope. Click to fire while aiming'),
+    row(['B'], 'Return from the water or another deck. Swim close with treasure'),
+    row(['Enter'], 'Chat with friends. Tab changes audience'),
+    row(['N'], 'Use the microphone with friends'),
+    row(['Esc'], 'Open or close this menu'),
+  ));
 }

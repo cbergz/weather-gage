@@ -163,3 +163,13 @@ fieldset:has(.arms) { margin-top: 16px; }
   .bl canvas { width: 128px !important; height: 128px !important; }
   .chart { padding-block: 10px; }
 }
+
+.pause > div { width: min(410px, 96vw); }
+.pause label.setting { display: flex; gap: 10px; align-items: center; padding: 2px 0; font-size: 17px; cursor: pointer; }
+.pause .setting input { width: 18px; height: 18px; }
+.pause summary { font: 20px var(--caps); padding: 9px; cursor: pointer; border: 1px solid var(--ink); }
+.pause details[open] summary { position: sticky; top: 0; color: var(--sail); background: var(--sea); }
+.pause .controls { width: 100%; font-size: 15px; text-align: left; margin-top: 8px; border-collapse: collapse; }
+.pause .controls td { padding: 5px 0; vertical-align: top; border-bottom: 1px solid #d2bd92; }
+.pause .controls td:first-child { width: 110px; white-space: nowrap; }
+.pause .controls kbd { color: var(--sail); background: var(--sea); }

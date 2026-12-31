@@ -15,6 +15,8 @@ export class Input {
   constructor(el: HTMLElement) {
     this.el = el;
     addEventListener('keydown', (e) => {
+      // Escape also resumes the game while all gameplay inputs are disabled.
+      if (e.code === 'Escape' && !e.repeat) { this.onKey(e.code); return; }
       if (!this.enabled || e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
       if (['Space', 'Tab', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;

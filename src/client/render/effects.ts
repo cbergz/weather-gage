@@ -10,6 +10,14 @@ interface P { x: number; y: number; z: number; vx: number; vy: number; vz: numbe
 export type Puff = Partial<P> & { x: number; y: number; z: number };
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
+/** Upload only the live prefix of a reusable instance buffer. */
+function upload(attribute: THREE.InstancedBufferAttribute, count: number) {
+  attribute.clearUpdateRanges();
+  if (!count) return;
+  attribute.addUpdateRange(0, count * attribute.itemSize);
+  attribute.needsUpdate = true;
+}
+
 /** One draw call for all smoke, spray, fire and sparks. 'glow' slides a particle from alpha to additive blending. */
 export class Particles {
   mesh: THREE.InstancedMesh; private ps: P[] = []; private a: THREE.InstancedBufferAttribute; private c: THREE.InstancedBufferAttribute; private e: THREE.InstancedBufferAttribute;
@@ -33,7 +41,7 @@ void main() { float d = length(vU) * 2.; float soft = smoothstep(1., .15, d + (n
       const k = Math.exp(-p.drag * dt), w = p.drag > 0 && !p.hard ? 1 - k : 0; p.vx = p.vx * k + wx * w; p.vy = p.vy * k - p.grav * dt; p.vz = p.vz * k + wz * w; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt;
       const f = p.t / p.life, j = n * 4, e = n * 3; A[j] = p.x; A[j + 1] = p.y; A[j + 2] = p.z; A[j + 3] = p.s0 + (p.s1 - p.s0) * (1 - (1 - f) * (1 - f)); C[j] = p.r; C[j + 1] = p.g; C[j + 2] = p.b; C[j + 3] = p.a * (f < .08 ? f / .08 : 1 - (f - .08) / .92); E[e] = p.rot; E[e + 1] = p.glow; E[e + 2] = p.hard; n++;
     }
-    this.mesh.count = n; this.a.needsUpdate = this.c.needsUpdate = this.e.needsUpdate = true;
+    this.mesh.count = n; upload(this.a, n); upload(this.c, n); upload(this.e, n);
   }
   // --- recipes -------------------------------------------------------------
   cannon(x: number, y: number, z: number, dx: number, dz: number, smoke = '') {
@@ -88,7 +96,9 @@ void main() { float e = abs(vF.y); float m = n(vP * .9) * .6 + n(vP * 2.3) * .4;
  }` });
     this.mesh = new THREE.Mesh(g, Wake.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2;
   }
-  update(s: ShipState, time: number) {
+  update(s: ShipState, time: number, visible: boolean) {
+    this.mesh.visible = visible;
+    if (!visible) { this.pts.length = 0; return; }
     const L = LAYOUT[s.cls].length, x = s.x - Math.sin(s.heading) * L * .34, z = s.z + Math.cos(s.heading) * L * .34;
     if (time - this.at > .16 || !this.pts.length) { this.at = time; this.pts.unshift({ x, z, nx: Math.cos(s.heading), nz: Math.sin(s.heading), t: time, v: Math.abs(s.sinking ? 0 : s.speed) }); if (this.pts.length > this.N) this.pts.pop(); }
     const n = this.pts.length; for (let i = 0; i < this.N; i++) { const p = this.pts[Math.min(i, n - 1)], age = time - p.t, w = this.beam * .42 + age * (.5 + p.v * .085), a = Math.max(0, 1 - age / 9) * Math.min(1, p.v / 8) * (i >= n - 1 ? 0 : 1), core = Math.max(0, 1 - age / 3.2) * .9; const px = i ? p.x : x, pz = i ? p.z : z;
@@ -101,7 +111,7 @@ void main() { float e = abs(vF.y); float m = n(vP * .9) * .6 + n(vP * 2.3) * .4;
 export class Balls {
   mesh: THREE.InstancedMesh; private m = new THREE.Matrix4();
   constructor() { this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.27, 2), new THREE.MeshStandardMaterial({ color: '#17181c', roughness: .5, metalness: .4 }), 260); this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); }
-  update(shots: Shot[], fx: Particles) { let n = 0; for (const s of shots) { if (n >= 260) break; const k = s.ammo === 'chain' ? 1.25 : 1; this.mesh.setMatrixAt(n++, this.m.makeScale(k, k, k).setPosition(s.x, s.y, s.z)); if (s.ammo === 'heated') fx.add({ x: s.x, y: s.y, z: s.z, life: .35, s0: .9, s1: .1, r: 3, g: 1.1, b: .25, glow: 1 }); else if (Math.random() < .35) fx.add({ x: s.x, y: s.y, z: s.z, life: .5, s0: .3, s1: .8, r: .9, g: .9, b: .9, a: .22 }); if (s.ammo === 'chain' && n < 260) this.mesh.setMatrixAt(n++, this.m.makeScale(k, k, k).setPosition(s.x + Math.sin(s.age * 22) * .8, s.y, s.z + Math.cos(s.age * 22) * .8)); } this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; }
+  update(shots: Shot[], fx: Particles) { let n = 0; for (const s of shots) { if (n >= 260) break; const k = s.ammo === 'chain' ? 1.25 : 1; this.mesh.setMatrixAt(n++, this.m.makeScale(k, k, k).setPosition(s.x, s.y, s.z)); if (s.ammo === 'heated') fx.add({ x: s.x, y: s.y, z: s.z, life: .35, s0: .9, s1: .1, r: 3, g: 1.1, b: .25, glow: 1 }); else if (Math.random() < .35) fx.add({ x: s.x, y: s.y, z: s.z, life: .5, s0: .3, s1: .8, r: .9, g: .9, b: .9, a: .22 }); if (s.ammo === 'chain' && n < 260) this.mesh.setMatrixAt(n++, this.m.makeScale(k, k, k).setPosition(s.x + Math.sin(s.age * 22) * .8, s.y, s.z + Math.cos(s.age * 22) * .8)); } this.mesh.count = n; upload(this.mesh.instanceMatrix, n); }
 }
 
 /** dotted arc and landing ring shown at the guns */
@@ -109,8 +119,8 @@ export class AimArc {
   root = new THREE.Group(); private dots: THREE.InstancedMesh; private ring: THREE.Mesh; private mat = new THREE.MeshBasicMaterial({ color: '#fff3cf', transparent: true, opacity: .9, depthTest: false, fog: false }); private m = new THREE.Matrix4();
   constructor() { this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), this.mat, 50); this.dots.frustumCulled = false; this.ring = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.9, 36).rotateX(-Math.PI / 2), this.mat); this.root.add(this.dots, this.ring); this.root.renderOrder = 6; this.dots.renderOrder = this.ring.renderOrder = 6; this.root.visible = false; }
   set(x: number, y: number, z: number, vx: number, vy: number, vz: number, g: number, color: string, cam: THREE.Vector3) {
-    this.root.visible = true; this.mat.color.set(color); let t = 0, n = 0, px = x, py = y, pz = z; while (t < 7 && n < 50) { t += .115; px = x + vx * t; py = y + vy * t - .5 * g * t * t; pz = z + vz * t; if (py < .3) break; const s = .0036 * cam.distanceTo(new THREE.Vector3(px, py, pz)); this.dots.setMatrixAt(n++, this.m.makeScale(s, s, s).setPosition(px, py, pz)); }
-    this.dots.count = n; this.dots.instanceMatrix.needsUpdate = true; this.ring.position.set(px, .9, pz); this.ring.scale.setScalar(Math.max(.8, cam.distanceTo(this.ring.position) / 70));
+    this.root.visible = true; this.mat.color.set(color); let t = 0, n = 0, px = x, py = y, pz = z; while (t < 7 && n < 50) { t += .115; px = x + vx * t; py = y + vy * t - .5 * g * t * t; pz = z + vz * t; if (py < .3) break; const s = .0036 * Math.hypot(cam.x - px, cam.y - py, cam.z - pz); this.dots.setMatrixAt(n++, this.m.makeScale(s, s, s).setPosition(px, py, pz)); }
+    this.dots.count = n; upload(this.dots.instanceMatrix, n); this.ring.position.set(px, .9, pz); this.ring.scale.setScalar(Math.max(.8, cam.distanceTo(this.ring.position) / 70));
   }
 }
 
