@@ -98,7 +98,7 @@ export class ClientWorld {
       ships: b.ships.map((s): ShipState => { const o = old.get(s.id); return o && Math.hypot(o.x - s.x, o.z - s.z) < 20 ? { ...s, x: lerp(o.x, s.x, k), z: lerp(o.z, s.z, k), heading: ang(o.heading, s.heading), brace: lerp(o.brace, s.brace, k), sail: lerp(o.sail, s.sail, k), rudder: lerp(o.rudder, s.rudder, k) } : s; }),
       players: b.players.map((p): PlayerState => { const o = op.get(p.id); return o && o.station === p.station && o.aboard === p.aboard && Math.hypot(o.px - p.px, o.pz - p.pz) < 4 ? { ...p, px: lerp(o.px, p.px, k), pz: lerp(o.pz, p.pz, k), py: lerp(o.py, p.py, k), yaw: ang(o.yaw, p.yaw), air: p.air > 0 ? lerp(o.air, p.air, k) : 0 } : p; }),
       shots: b.shots.map((s) => { const o = os.get(s.id); return o ? { ...s, x: lerp(o.x, s.x, k), y: lerp(o.y, s.y, k), z: lerp(o.z, s.z, k) } : s; }) };
-    if (this.link.online && dt > 0) this.stepAhead(out, dt); return out;
+    if (this.link.online && dt > 0 && !out.match?.winner) this.stepAhead(out, dt); return out;
   }
 
   // --- our own two feet

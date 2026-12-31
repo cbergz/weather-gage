@@ -122,6 +122,7 @@ export class World {
   }
   /** a latecomer climbs aboard */
   enlist(id: string, profile: Profile, crew: string) {
+    if (this.match?.winner) return undefined;
     const c = this.crewOf(crew), s = c && this.ships.get(c.ship), mate = s && this.hands(s)[0]; if (!c || !s || !mate) return undefined;
     const p = this.recruit(id, profile, crew, mate.progress); p.shipId = s.id; p.respawn = mate.respawn; this.muster(p, s); return p;
   }
@@ -194,13 +195,26 @@ export class World {
   }
 
   /** a ship for a player and their crew: at the home pier unless told otherwise */
-  private launch(p: PlayerState, profile: Profile, at?: Spot) {
+  private launch(p: PlayerState, profile: Profile, at?: Spot, refitting = false) {
     const c = this.crewOf(p.crew), k = c ? this.match!.crews.indexOf(c) : [...new Set([...this.players.values()].filter((q) => q.crew).map((q) => q.crew))].indexOf(p.crew) * 2;
     const cls = profile.ship in SHIPS ? profile.ship : 'brig', spot = at ?? this.berth(islandById('meridian'), cls, k), s = this.addShip(p.id, cls, this.cleanLivery(profile.livery, profile.captain), 'player', spot.x, spot.z, spot.heading);
     s.crew = p.crew; s.fitting = cleanKit(profile).fitting; s.anchored = true; s.assist = !!profile.assist; s.grace = c ? RACE.grace : 0; p.captain = profile.captain in CAPTAINS ? profile.captain : 'nelson'; p.look = cleanLook(profile.look); p.arm = cleanArm(profile.arm); p.kit = cleanKit(profile).kit;
     if (c) { c.ship = s.id; c.name = s.livery.name; }
-    for (const q of this.players.values()) if (q.crew === p.crew) { q.shipId = s.id; q.island = null; q.respawn = 0; Object.assign(q, fresh(maxHp(q.kit))); q.station = 'deck'; }
-    p.station = 'helm'; this.placeAt(p, 'helm'); for (const q of this.hands(s)) if (q !== p) this.muster(q, s); this.outfit(s); s.hull = s.hullMax;
+    for (const q of this.players.values()) {
+      if (q.crew !== p.crew) continue;
+      q.shipId = s.id;
+      // An absent hand still belongs to the new ship, but must return in person.
+      if (refitting && (q.station === 'ashore' || q.station === 'swim' || q.aboard)) continue;
+      q.island = null;
+      q.respawn = 0;
+      Object.assign(q, fresh(maxHp(q.kit)));
+      q.station = 'deck';
+    }
+    p.station = 'helm';
+    this.placeAt(p, 'helm');
+    for (const q of this.hands(s)) if (q.station === 'deck' && !q.aboard) this.muster(q, s);
+    this.outfit(s);
+    s.hull = s.hullMax;
   }
   /** on deck by the wheel, out of the helmsman's way */
   private muster(p: PlayerState, s: ShipState) { const n = Math.max(0, this.hands(s).indexOf(p)), L = LAYOUT[s.cls]; p.station = 'deck'; p.pz = L.helm.f + 1.7; p.px = (n % 2 ? 1 : -1) * Math.min(1.3 + (n >> 1) * .9, deckAt(s.cls, p.pz).half - .3); p.py = deckAt(s.cls, p.pz).y; p.yaw = 0; p.air = p.vy = 0; }
@@ -241,6 +255,7 @@ export class World {
   /** the last input we have from this player and how many seconds ago it took effect */
   ack(id: string): [number, number] { const a = this.acks.get(id); return a ? [a.seq, (this.tick - a.at) * TICK] : [0, 0]; }
   act(id: string, a: Action) {
+    if (this.match?.winner) return;
     const p = this.players.get(id), s = p && this.ships.get(p.shipId);
     if (!p || !s || p.respawn > 0 || p.down > 0) return;
     const note = (text: string) => this.emit({ type: 'note', player: id, text });
@@ -273,11 +288,11 @@ export class World {
         this.pay(p, pay); s.hull = pay < bill ? s.hull + pay / MEND.price : s.hullMax; s.rig = 100; s.burning = 0; for (const q of this.hands(s)) this.emit({ type: 'note', player: q.id, text: (pay < bill ? 'Patched up as far as the gold went, ' : 'Good as new, ') + pay + ' gold' }); break;
       }
       case 'refit': {
-        const port = this.portFor(s), f = a.profile; if (p.aboard || !port || !f || !(f.ship in SHIPS)) break; const assist = !!f.assist, swap = f.ship !== s.cls;
+        const port = this.portFor(s), f = a.profile; if (away || !port || !f || !(f.ship in SHIPS)) break; const assist = !!f.assist, swap = f.ship !== s.cls;
         if (this.match && !swap) { s.assist = assist; break; } if (s.owner !== id) { note('Only the captain can change the ship'); break; } if (s.banking || s.grappled) break;
         // a damaged ship is repaired before the yard takes her, at the usual price, so changing ships is not a way out of a fight or of the bill
         const bill = swap ? repairCost(s) : 0, cost = HULL_PRICE[f.ship] - HULL_PRICE[s.cls]; if (bill && s.calm < MEND.quiet) { note('The yard will not take a damaged ship under fire'); break; } if (p.progress.gold < cost + bill) { note('Not enough gold'); break; } p.progress.gold -= cost; this.pay(p, bill);
-        const at = swap ? this.shift(port, f.ship, s) : { x: s.x, z: s.z, heading: s.heading }; this.ships.delete(s.id); this.launch(p, { ...f, assist }, at); const n = this.ships.get(p.shipId)!; n.hull = bill ? n.hullMax : n.hullMax * s.hull / s.hullMax; Object.assign(n, { rig: bill ? 100 : s.rig, cooldowns: s.cooldowns, grace: s.grace, wary: s.wary, calm: s.calm, reload: { port: Math.max(s.reload.port, 1), starboard: Math.max(s.reload.starboard, 1) } }); for (const q of this.hands(n)) this.emit({ type: 'note', player: q.id, text: swap ? (q === p ? 'Your ' : p.name + ' has changed ship. Your ') + SHIPS[f.ship].name.toLowerCase() + ' is ready for sea' : 'Fitted out and ready for sea' }); break;
+        const at = swap ? this.shift(port, f.ship, s) : { x: s.x, z: s.z, heading: s.heading }; this.ships.delete(s.id); this.launch(p, { ...f, assist }, at, true); const n = this.ships.get(p.shipId)!; n.hull = bill ? n.hullMax : n.hullMax * s.hull / s.hullMax; Object.assign(n, { rig: bill ? 100 : s.rig, cooldowns: s.cooldowns, grace: s.grace, wary: s.wary, calm: s.calm, reload: { port: Math.max(s.reload.port, 1), starboard: Math.max(s.reload.starboard, 1) } }); for (const q of this.hands(n)) this.emit({ type: 'note', player: q.id, text: swap ? (q === p ? 'Your ' : p.name + ' has changed ship. Your ') + SHIPS[f.ship].name.toLowerCase() + ' is ready for sea' : 'Fitted out and ready for sea' }); break;
       }
       case 'spend': if (!this.match && a.gold > 0 && p.progress.gold >= a.gold) p.progress.gold -= Math.round(a.gold); break;
     }
@@ -493,7 +508,12 @@ export class World {
 
   // ------------------------------------------------------------------ simulation
   step(dt = TICK) {
-    this.tick++; this.time += dt; this.wind = windAt(this.time, this.seed);
+    // Keep advancing the clock so the final snapshot and rewards reach the
+    // interpolating clients, but no more damage, XP or banking after the result.
+    this.tick++;
+    this.time += dt;
+    if (this.match?.winner) return;
+    this.wind = windAt(this.time, this.seed);
     if (this.spawnBots) populate(this, dt);
     for (const [id, m] of this.minds) driveBot(this, id, m, dt);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
