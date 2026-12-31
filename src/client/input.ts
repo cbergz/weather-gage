@@ -5,6 +5,7 @@ export class Input {
   taps = new Set<string>();
   dx = 0; dy = 0; wheel = 0;
   fire = false; zoom = false; glass = false; locked = false; enabled = false;
+  aimedClick = false;
   onKey: (code: string) => void = () => {};
   onUp: (code: string) => void = () => {};
   onUnlock: () => void = () => {};
@@ -31,15 +32,17 @@ export class Input {
       if (!this.enabled) return;
       if (e.button === 2) { this.zoom = true; this.taps.add('Aim'); }
       if (e.button !== 0) return;
-      if (this.locked) { this.fire = true; this.taps.add('Fire'); }
+      // Releasing aim before the next frame mustn't turn a shot into a swing.
+      this.aimedClick = this.zoom || this.glass;
+      if (this.locked) { this.fire = true; this.tapFire(); }
       else { this.drag = true; this.travel = 0; this.lock(); }
     });
     addEventListener('mouseup', (e) => {
       if (e.button === 2) this.zoom = false;
       if (e.button !== 0) return;
       // With pointer lock denied, a short click fires and a drag only aims.
-      if (this.enabled && this.drag && !this.locked && this.travel < 5) this.taps.add('Fire');
-      this.fire = this.drag = false;
+      if (this.enabled && this.drag && !this.locked && this.travel < 5) this.tapFire();
+      this.fire = this.drag = this.aimedClick = false;
     });
     addEventListener('mousemove', (e) => {
       if (!this.enabled || !(this.locked || this.drag)) return;
@@ -57,10 +60,14 @@ export class Input {
     });
   }
   lock() { try { const p = this.el.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* drag still works */ } }
+  private tapFire() {
+    this.taps.add('Fire');
+    if (this.aimedClick) this.taps.add('AimedFire');
+  }
   private clear() {
     this.keys.clear();
     this.taps.clear();
-    this.drag = this.fire = this.zoom = this.glass = false;
+    this.drag = this.fire = this.zoom = this.glass = this.aimedClick = false;
     this.dx = this.dy = this.wheel = 0;
   }
   release() {

@@ -6,6 +6,10 @@ import { model, prop } from './assets.ts';
 import { AimArc, Balls, Particles } from './effects.ts';
 import { HAZE, SUN, makeSea, makeSky, seaUniforms } from './sea.ts';
 
+// Axes of the directional light's orthographic shadow camera.
+const shadowX = new THREE.Vector3(0, 1, 0).cross(SUN).normalize();
+const shadowY = SUN.clone().cross(shadowX);
+
 interface Chest { root: THREE.Object3D; lid: THREE.Object3D; beam: THREE.Mesh; open: number; item: ItemId; x: number; y: number; z: number }
 
 /** Renderer, light, sea, sky, islands, gulls: everything that is there whether or not a ship is */
@@ -62,7 +66,14 @@ export class Stage {
 
   /** focus: what the player is looking at, for shadows and the gulls that follow the ship */
   update(dt: number, time: number, focus: { x: number; z: number }, wx: number, wz: number, found: ItemId[]) {
-    this.t += dt; seaUniforms.uTime.value = time; const c = this.camera.position; this.sea.mesh.position.set(c.x, 0, c.z); const s = this.sun; const tx = Math.round(focus.x / 2) * 2, tz = Math.round(focus.z / 2) * 2; s.target.position.set(tx, 0, tz); s.position.copy(s.target.position).addScaledVector(SUN, 200);
+    this.t += dt; seaUniforms.uTime.value = time; const c = this.camera.position; this.sea.mesh.position.set(c.x, 0, c.z); const s = this.sun;
+    // Keep shadow samples fixed in world space as we sail past thin rigging.
+    const texel = 2 * this.span / s.shadow.mapSize.x;
+    const centre = s.target.position.set(focus.x, 0, focus.z);
+    const x = centre.dot(shadowX), y = centre.dot(shadowY);
+    centre.addScaledVector(shadowX, Math.round(x / texel) * texel - x);
+    centre.addScaledVector(shadowY, Math.round(y / texel) * texel - y);
+    s.position.copy(centre).addScaledVector(SUN, 200);
     for (const w of this.spins) w.rotation.z += dt * .7;
     for (const h of this.chests) { const got = found.includes(h.item); h.open += ((got ? 1 : 0) - h.open) * Math.min(1, dt * 3); h.lid.rotation.x = h.open * 1.9; h.beam.visible = !got; if (!got && Math.hypot(h.x - c.x, h.z - c.z) < 90 && Math.random() < dt * 14) this.fx.sparkle(h.x, h.y + .8, h.z); }
     this.acc += dt; if (this.acc > .13) { this.acc = 0; for (const v of this.vents) if (v.distanceTo(c) < 1500) { this.fx.smoke(v.x, v.y, v.z, .27, 5); if (Math.random() < .3) this.fx.fire(v.x + (Math.random() - .5) * 10, v.y - 1, v.z + (Math.random() - .5) * 10); } for (const v of this.chimneys) if (v.distanceTo(c) < 900 && Math.random() < .55) this.fx.smoke(v.x, v.y, v.z, .5, .8); }

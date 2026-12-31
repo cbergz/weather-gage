@@ -1,8 +1,33 @@
 import { GUN_ARC, ISLANDS } from '../../shared/content.ts';
-import { bearing, wrap } from '../../shared/math.ts';
+import { bearing, clamp, toLocal, toWorld, wrap } from '../../shared/math.ts';
 import { islandById } from '../../shared/terrain.ts';
 import type { ItemId, PlayerState, ShipState, Side } from '../../shared/types.ts';
+import { deckAt, JUMP } from '../../shared/feet.ts';
 import { GUN_LIMIT } from '../../shared/world.ts';
+
+/** Screen x increases to starboard. Positive helm input turns the bow clockwise. */
+export function rudderTip(rudder: number) {
+  const a = clamp(rudder, -1, 1) * .75;
+  return { x: Math.sin(a) * 19, y: 42 + Math.cos(a) * 19 };
+}
+
+/** The shortest route to a rail starts at the player's feet. Using the
+ * distance between the two hulls can suggest a jump from the wrong side. */
+export function boardingRoute(me: PlayerState, ship: ShipState, other: ShipState, yaw: number) {
+  const [dx, dz] = toWorld(ship.heading, me.px, me.pz);
+  const [side, along] = toLocal(other.heading, ship.x + dx - other.x, ship.z + dz - other.z);
+  const { min, max } = deckAt(other.cls, 0);
+  const f = clamp(along, min + .8, max - .8);
+  const deck = deckAt(other.cls, f);
+  const [x, z] = toWorld(other.heading, clamp(side, -deck.half, deck.half), f);
+  const east = other.x + x - ship.x - dx, south = other.z + z - ship.z - dz;
+  const distance = Math.hypot(east, south);
+  const angle = wrap(bearing(east, south) - yaw);
+  // Reserve the time spent clearing our own rail and leave a margin for movement.
+  const flight = 2 * JUMP.up / JUMP.fall;
+  const reach = (flight - .2) * JUMP.run * (me.kit === 'seaboots' ? 1.1 : 1);
+  return { angle, distance: Math.round(distance), label: 'Rail', close: distance <= reach };
+}
 
 /** On land the way back is the end of the pier, even if the ship has sailed away. */
 export function shoreBearing(me: PlayerState, ship: ShipState, found: ItemId[], yaw: number) {

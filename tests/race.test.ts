@@ -8,7 +8,7 @@ import type { GameEvent, ItemId, PlayerInput, Profile, Snapshot } from '../src/s
 import { UNLOCKS, earned, newCareer, rankOf, unlock, xpFor } from '../src/shared/unlocks.ts';
 import { Packer, Unpacker } from '../src/shared/wire.ts';
 import { World, gunSide, idleInput, railOf } from '../src/shared/world.ts';
-import { leap } from './leap.ts';
+import { jumpToPier, leap } from './leap.ts';
 
 const profile = (name = 'Test', extra: Partial<Profile> = {}): Profile => ({ playerName: name, captain: 'nelson', ship: 'brig', livery: { ...DEFAULT_LIVERY.nelson, name: name + "'s ship" }, assist: true, ...extra });
 /** two crews: a and b together, c alone */
@@ -42,9 +42,9 @@ test('six crews are launched in deep water, clear of the pier and each other, ev
   }
 });
 test('the treasure exists once; banking it scores, gives up its power and leaves the sea empty for a while', () => {
-  const { w, p, ship, run, events } = race(); w.sight('sable'); const i = TERRAIN.find((t) => t.id === 'sable')!, s = ship('a'); s.x = i.dock[0] + 14; s.z = i.dock[1] + 6; run(.1); w.act('b', { type: 'use' }); assert.equal(p('b').station, 'ashore'); assert.equal(p('a').station, 'helm'); assert.equal(s.sheltered, s.grace > 0, 'a shipmate aboard means the ship can still be fought');
+  const { w, p, ship, run, events } = race(); w.sight('sable'); const i = TERRAIN.find((t) => t.id === 'sable')!, s = ship('a'); jumpToPier(w, 'b', i); assert.equal(p('b').station, 'ashore'); assert.equal(p('a').station, 'helm'); assert.equal(s.sheltered, s.grace > 0, 'a shipmate aboard means the ship can still be fought');
   [p('b').px, p('b').pz] = [i.treasure[0], i.treasure[1] + 2]; w.act('b', { type: 'use' }); assert.ok(p('a').progress.items.includes('keg'), 'the whole crew has it'); w.act('a', { type: 'tool', tool: 'keg' }); assert.equal(w.mines.length, 1);
-  assert.equal(w.stocked(p('c'), 'keg'), false, 'the chest is empty for everybody'); [p('b').px, p('b').pz] = i.dock; w.act('b', { type: 'use' }); assert.equal(p('b').station, 'deck', 'the wheel is taken, so back to the deck');
+  assert.equal(w.stocked(p('c'), 'keg'), false, 'the chest is empty for everybody'); [p('b').px, p('b').pz] = i.dock; w.act('b', { type: 'recall' }); assert.equal(p('b').station, 'deck', 'the wheel is taken, so back to the deck');
   const home = TERRAIN.find((t) => t.id === w.match!.treasures[0].ports[0])!; s.x = home.dock[0] + 40; s.z = home.dock[1]; s.speed = 0; s.anchored = true; s.sailTarget = 0; run(RACE.bankTime + .5); assert.equal(w.match!.treasures.length, 0); const c = w.crewOf('one')!; assert.equal(c.score, 1); assert.deepEqual(p('a').progress.items, []); assert.ok(types(events()).includes('banked')); w.act('a', { type: 'tool', tool: 'keg' }); assert.equal(w.mines.length, 1, 'no more kegs');
 });
 test('sailing off before the treasure is unloaded stops the banking', () => {

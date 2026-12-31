@@ -20,6 +20,8 @@ export class GameServer {
       close: () => { this.outs.delete(id); this.world.leave(id); },
     };
   }
+  /** The fraction of a step already elapsed, in seconds, for local rendering. */
+  get remainder() { return this.acc; }
   /** advance by real seconds in fixed steps; one snapshot per step */
   tick(seconds: number) {
     this.acc = Math.min(this.acc + seconds, .25);

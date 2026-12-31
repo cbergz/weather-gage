@@ -36,7 +36,7 @@ export interface PlayerInput {
 
 export type Action =
   | { type: 'station'; to: 'helm' | 'guns' | 'pump' | 'deck' }
-  | { type: 'use' } | { type: 'anchor' } | { type: 'recall' }
+  | { type: 'use' } | { type: 'grapple' } | { type: 'anchor' } | { type: 'recall' }
   | { type: 'assist'; on: boolean }
   | { type: 'ammo'; ammo: AmmoId } | { type: 'tool'; tool: ToolId }
   | { type: 'buy'; id: UpgradeId } | { type: 'repair' } | { type: 'refit'; profile: Profile } | { type: 'spend'; gold: number };
@@ -46,8 +46,14 @@ export interface PlayerState {
   /** Who they sail with. Shipmates share one ship and one Progress. '' for the ships that belong to the sea: raiders, guards, merchants, the Dutchman. */
   crew: string; look: Look; arm: ArmId; kit: string;
   station: Station; busy: number;
+  /** Mainmast travel. A jump stays aloft until it reaches a landing surface. */
+  aloft: '' | 'up' | 'down' | 'nest' | 'jump';
+  /** Input direction that leads up while the player holds the same stride. */
+  climbAxis: number;
   /** deck: ship-local starboard / forward / height. ashore and swimming: world x / z / height. air: seconds since jumping, vy: rising speed */
   px: number; pz: number; py: number; yaw: number; moving: number; air: number; vy: number;
+  /** Velocity from a running leap, in world axes relative to the moving deck. */
+  airX?: number; airZ?: number;
   aimYaw: number; aimPitch: number; island: IslandId | null;
   progress: Progress; respawn: number;
   /** id of someone else's ship when standing on her deck, otherwise 0. px/pz are then local to that ship. */
@@ -59,15 +65,18 @@ export interface PlayerState {
 export interface ShipState {
   id: number; /** her skipper */ owner: string; crew: string; fitting: string; cls: ShipClassId; livery: Livery; role: Role | 'player';
   x: number; z: number; heading: number; speed: number; turn: number;
+  /** Sideways velocity in metres per second, positive to starboard. */
+  sway: number;
   rudder: number; sail: number; sailTarget: number; brace: number; trim: number; drive: number; assist: boolean;
   hull: number; hullMax: number; rig: number; burning: number; anchored: boolean; sheltered: boolean;
   reload: { port: number; starboard: number }; reloadTime: number; ammo: AmmoId;
   /** seconds until each power can be used again */ cooldowns: Record<ItemId, number>; blessed: number; grabbed: number; ram: boolean; sinking: number; calm: number;
   /** id of the ship we are hooked on to, or 0 */ grappled: number; /** seconds the grapnels we threw will hold with nobody across */ hooked: number;
+  /** Host time when the crew can throw the lines again. */ grapnelsReadyAt?: number;
   /** seconds since her captain was beaten, or 0 */ struck: number;
   /** seconds: safe after launching, unloading treasure at home, and too alert to be boarded again */ grace: number; banking: number; wary: number;
 }
-export interface Shot { id: number; ship: number; ammo: AmmoId; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; torn: boolean }
+export interface Shot { id: number; gunner?: string; ship: number; ammo: AmmoId; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; torn: boolean }
 export interface Mine { id: number; ship: number; x: number; z: number; age: number }
 export interface Crate { id: number; x: number; z: number; gold: number; age: number; item?: ItemId }
 export interface CrewState { id: string; name: string; colour: string; skipper: string; ship: number; score: number; bank: ItemId[]; gold: number; gone: boolean }
@@ -79,7 +88,7 @@ export interface Wind { from: number; strength: number }
 
 export type GameEvent =
   | { type: 'fire'; ship: number; x: number; y: number; z: number; dx: number; dz: number; ammo: AmmoId }
-  | { type: 'splash'; x: number; z: number } | { type: 'thud'; x: number; y: number; z: number }
+  | { type: 'splash'; x: number; z: number; high?: boolean } | { type: 'thud'; x: number; y: number; z: number }
   | { type: 'hit'; ship: number; by: number; x: number; y: number; z: number; ammo: AmmoId; rig: boolean; dmg: number }
   | { type: 'boom'; x: number; z: number } | { type: 'ram'; a: number; b: number; x: number; z: number; force: number }
   | { type: 'aground'; ship: number } | { type: 'sunk'; ship: number; by: number; name: string }
@@ -93,8 +102,9 @@ export type GameEvent =
   | { type: 'tool'; ship: number; tool: ToolId } | { type: 'boss' } | { type: 'victory'; player: string }
   | { type: 'slash'; player: string } | { type: 'clash'; x: number; y: number; z: number }
   | { type: 'pistol'; player: string; arm: ArmId; x: number; y: number; z: number; dx: number; dy: number; dz: number; range: number }
+  | { type: 'landing'; player: string; dmg: number; x: number; z: number }
   | { type: 'wound'; player: string; by: string; x: number; y: number; z: number; dmg: number; gun: boolean; head?: boolean }
-  | { type: 'grappled'; ship: number; by: number } | { type: 'overboard'; player: string }
+  | { type: 'grappled'; ship: number; by: number } | { type: 'overboard'; player: string; high?: boolean }
   | { type: 'boarded'; player: string; ship: number } | { type: 'down'; player: string; by: string }
   | { type: 'taken'; ship: number; player: string; captain: string; name: string; gold: number } | { type: 'challenge'; player: string; captain: string; island: IslandId }
   | { type: 'note'; player: string; text: string } | { type: 'respawn'; player: string };

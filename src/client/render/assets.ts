@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ISLANDS, SHIPS, CAPTAINS } from '../../shared/content.ts';
+import { mapJib } from './rig.ts';
 import { plankTexture } from './textures.ts';
 
 const models = new Map<string, THREE.Object3D>(), mats = new Map<string, THREE.MeshStandardMaterial>();
@@ -28,7 +29,13 @@ export async function loadAssets(progress: (f: number) => void) {
   const names = [...Object.keys(SHIPS).map((k) => 'ship_' + k), ...Object.keys(CAPTAINS).map((k) => 'captain_' + k), 'props', ...Object.keys(ISLANDS).map((k) => 'island_' + k)], loader = new GLTFLoader(); let done = 0;
   await Promise.all(names.map(async (n) => {
     const g = await loader.parseAsync(await fetchModel(n), '');
-    g.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = matByName(m.material as THREE.MeshStandardMaterial); m.castShadow = m.receiveShadow = true; } });
+    g.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      if (m.name.startsWith('jib_')) mapJib(m.geometry);
+      m.material = matByName(m.material as THREE.MeshStandardMaterial);
+      m.castShadow = m.receiveShadow = true;
+    });
     models.set(n, g.scene); progress(++done / names.length);
   }));
 }

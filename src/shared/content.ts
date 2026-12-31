@@ -79,8 +79,9 @@ export const repairCost = (s: { hull: number; hullMax: number }) => Math.round(M
 /** What a captain carries beside the cutlass. damage falls to far over the range; head: how much more a shot to the head does, never enough to fell anybody in good health at once. */
 export const ARMS: Record<ArmId, { name: string; text: string; damage: number; far: number; near: number; range: number; reload: number; head: number }> = {
   pistol: { name: 'Pistol', text: 'Hits hardest up close. The one for boarding.', damage: 60, far: 20, near: 6, range: 30, reload: 7, head: 1 },
-  rifle:  { name: 'Sniper Rifle', text: 'A telescope and 200 metres of reach. Pick captains off their decks from your own.', damage: 50, far: 50, near: 6, range: 200, reload: 8, head: 1.7 },
+  rifle:  { name: 'Sniper Rifle', text: 'Variable 4×–12× scope. Use the wheel to zoom in on distant captains.', damage: 50, far: 50, near: 6, range: 250, reload: 6, head: 1.7 },
 };
+export const reloadSeconds = (arm: ArmId, kit?: string) => ARMS[arm].reload * (kit === 'flask' ? .8 : 1);
 export const cleanArm = (a: unknown): ArmId => (a === 'rifle' ? 'rifle' : 'pistol');
 export const CUTLASS = { damage: 24, reach: 2.5, arc: 65 * deg, time: .62, strike: .18 };
 export const SHOULDER = .9;     // the camera and the gun both look past the right shoulder

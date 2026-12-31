@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { waveHeight } from '../../shared/sea.ts';
 import type { Shot, ShipState } from '../../shared/types.ts';
 import { LAYOUT } from '../../shared/content.ts';
-import { toLocal, toWorld } from '../../shared/math.ts';
-import { WAVE_GLSL, seaUniforms } from './sea.ts';
+import { clamp, toLocal, toWorld } from '../../shared/math.ts';
+import { deckAt } from '../../shared/feet.ts';
 import { matByName, prop } from './assets.ts';
 
 interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s0: number; s1: number; r: number; g: number; b: number; a: number; drag: number; grav: number; rot: number; vr: number; glow: number; hard: number }
@@ -80,34 +80,6 @@ void main() { float d = length(vU) * 2.; float soft = smoothstep(1., .15, d + (n
   sparkle(x: number, y: number, z: number, r = 2.4, g = 1.8, b = .7) { this.add({ x: x + rnd(-1, 1), y: y + rnd(0, 1.5), z: z + rnd(-1, 1), vy: rnd(.6, 2), life: rnd(.6, 1.3), s0: rnd(.12, .32), s1: .02, r, g, b, glow: 1 }); }
 }
 
-/** Foam ribbon that remembers where a ship has been */
-export class Wake {
-  mesh: THREE.Mesh; private pts: { x: number; z: number; nx: number; nz: number; t: number; v: number }[] = []; private pos: Float32Array; private al: Float32Array; private N = 64; private at = 0;
-  private static mat?: THREE.ShaderMaterial;
-  constructor(private beam: number) {
-    const N = this.N, g = new THREE.BufferGeometry(); this.pos = new Float32Array(N * 9); this.al = new Float32Array(N * 9); const idx: number[] = [];
-    for (let i = 0; i < N - 1; i++) for (let k = 0; k < 2; k++) { const a = i * 3 + k; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('fade', new THREE.BufferAttribute(this.al, 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
-    Wake.mat ??= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, uniforms: seaUniforms,
-      vertexShader: WAVE_GLSL + 'attribute vec3 fade; varying vec3 vF; varying vec2 vP; void main() { vec3 p = position; vec2 g; p.y = waveH(p.xz, g) + .07; vF = fade; vP = p.xz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
-      fragmentShader: `varying vec3 vF; varying vec2 vP; float h(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-void main() { float e = abs(vF.y); float m = n(vP * .9) * .6 + n(vP * 2.3) * .4; float arm = smoothstep(.55, .85, e) * smoothstep(1., .9, e); float core = smoothstep(.75, .0, e) * vF.z; float a = (arm * .75 + core) * vF.x * smoothstep(.62 - vF.x * .55, .95 - vF.x * .35, m + .12); gl_FragColor = vec4(vec3(.90, .96, .96), clamp(a, 0., .9)); 
-#include <colorspace_fragment>
- }` });
-    this.mesh = new THREE.Mesh(g, Wake.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2;
-  }
-  update(s: ShipState, time: number, visible: boolean) {
-    this.mesh.visible = visible;
-    if (!visible) { this.pts.length = 0; return; }
-    const L = LAYOUT[s.cls].length, x = s.x - Math.sin(s.heading) * L * .34, z = s.z + Math.cos(s.heading) * L * .34;
-    if (time - this.at > .16 || !this.pts.length) { this.at = time; this.pts.unshift({ x, z, nx: Math.cos(s.heading), nz: Math.sin(s.heading), t: time, v: Math.abs(s.sinking ? 0 : s.speed) }); if (this.pts.length > this.N) this.pts.pop(); }
-    const n = this.pts.length; for (let i = 0; i < this.N; i++) { const p = this.pts[Math.min(i, n - 1)], age = time - p.t, w = this.beam * .42 + age * (.5 + p.v * .085), a = Math.max(0, 1 - age / 9) * Math.min(1, p.v / 8) * (i >= n - 1 ? 0 : 1), core = Math.max(0, 1 - age / 3.2) * .9; const px = i ? p.x : x, pz = i ? p.z : z;
-      for (let k = 0; k < 3; k++) { const j = (i * 3 + k) * 3, e = k - 1; this.pos[j] = px + p.nx * w * e; this.pos[j + 2] = pz + p.nz * w * e; this.al[j] = a; this.al[j + 1] = e; this.al[j + 2] = core; } }
-    this.mesh.geometry.attributes.position.needsUpdate = this.mesh.geometry.attributes.fade.needsUpdate = true;
-  }
-  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); }
-}
-
 export class Balls {
   mesh: THREE.InstancedMesh; private m = new THREE.Matrix4();
   constructor() { this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.27, 2), new THREE.MeshStandardMaterial({ color: '#17181c', roughness: .5, metalness: .4 }), 260); this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); }
@@ -135,12 +107,33 @@ export class KrakenGrip {
 }
 /** Three grapnel lines from our rail to theirs while a boarding party is across */
 export class Grapple {
-  root = new THREE.Group(); private lines: { rope: THREE.Mesh; hook: THREE.Object3D }[] = []; private t = 0; private geo = new THREE.CylinderGeometry(.045, .045, 1, 6).translate(0, .5, 0);
-  constructor() { for (let i = 0; i < 3; i++) { const rope = new THREE.Mesh(this.geo, matByName({ name: 'rope' } as THREE.MeshStandardMaterial)), hook = prop('grapnel'); rope.castShadow = true; hook.scale.setScalar(1.1); this.root.add(rope, hook); this.lines.push({ rope, hook }); } }
-  update(a: ShipState, ya: number, b: ShipState, yb: number, dt: number) {
-    this.t += dt; const A = LAYOUT[a.cls], B = LAYOUT[b.cls], up = new THREE.Vector3(0, 1, 0), side = toLocal(a.heading, b.x - a.x, b.z - a.z)[0] < 0 ? -1 : 1;
-    this.lines.forEach(({ rope, hook }, i) => {
-      const [ax, az] = toWorld(a.heading, side * A.beam * .47, (i - 1) * A.length * .2), P = new THREE.Vector3(a.x + ax, ya + A.railY, a.z + az), [st, f] = toLocal(b.heading, P.x - b.x, P.z - b.z), [bx, bz] = toWorld(b.heading, Math.sign(st) * B.beam * .45, Math.max(-B.length * .34, Math.min(B.length * .34, f))), Q = new THREE.Vector3(b.x + bx, yb + B.railY, b.z + bz);
+  private from = 0; private to = 0;
+  get source() { return this.from; }
+  root = new THREE.Group(); private lines: { rope: THREE.Mesh; hook: THREE.Object3D; start: THREE.Vector3; end: THREE.Vector3 }[] = []; private t = 0; private geo = new THREE.CylinderGeometry(.045, .045, 1, 6).translate(0, .5, 0);
+  constructor() { for (let i = 0; i < 3; i++) { const rope = new THREE.Mesh(this.geo, matByName({ name: 'rope' } as THREE.MeshStandardMaterial)), hook = prop('grapnel'); rope.castShadow = true; hook.scale.setScalar(1.1); this.root.add(rope, hook); this.lines.push({ rope, hook, start: new THREE.Vector3(), end: new THREE.Vector3() }); } }
+  update(a: ShipState, shipA: THREE.Object3D, b: ShipState, shipB: THREE.Object3D, dt: number) {
+    if (this.from !== a.id || this.to !== b.id) {
+      this.from = a.id;
+      this.to = b.id;
+      this.t = 0;
+      const A = LAYOUT[a.cls], B = LAYOUT[b.cls];
+      const side = toLocal(a.heading, b.x - a.x, b.z - a.z)[0] < 0 ? -1 : 1;
+      this.lines.forEach(({ start, end }, i) => {
+        const along = (i - 1) * A.length * .2, deck = deckAt(a.cls, along);
+        start.set(side * (deck.half + .2), deck.y + A.railY - A.deckY, -along);
+        const [dx, dz] = toWorld(a.heading, start.x, along);
+        const [st, f] = toLocal(b.heading, a.x + dx - b.x, a.z + dz - b.z);
+        const far = clamp(f, -B.length * .34, B.length * .34), other = deckAt(b.cls, far);
+        end.set((st < 0 ? -1 : 1) * (other.half + .2), other.y + B.railY - B.deckY, -far);
+      });
+    }
+    this.t += dt;
+    const up = new THREE.Vector3(0, 1, 0);
+    shipA.updateWorldMatrix(true, false);
+    shipB.updateWorldMatrix(true, false);
+    this.lines.forEach(({ rope, hook, start, end }, i) => {
+      // Each fixed end rides its own ship's heel, pitch and rail height.
+      const P = start.clone().applyMatrix4(shipA.matrixWorld), Q = end.clone().applyMatrix4(shipB.matrixWorld);
       const k = Math.min(1, Math.max(0, (this.t - i * .07) / .38)), E = P.clone().lerp(Q, k); E.y += Math.sin(k * Math.PI) * 2.4; const d = E.clone().sub(P), len = Math.max(.05, d.length()); d.normalize(); rope.position.copy(P); rope.scale.y = len; rope.quaternion.setFromUnitVectors(up, d); hook.position.copy(E); hook.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d);
     });
   }

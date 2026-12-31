@@ -18,7 +18,7 @@ Choose **Sail with friends**, start a game and send the link, or the six-letter 
 - **One treasure at a time.** The first is sighted 45 to 60 seconds in, on an island nobody can guess, and everyone is told where. The next comes 30 to 45 seconds after that one is banked, never before. The first crew to bank three wins.
 - **A golden beam is always on the treasure**: in its chest, on the ship that has it, or adrift. Whoever has it is ringed in gold on the chart. With it aboard a ship sails 14% slower, so a cutter drops from 14 knots to 12 and an empty brig, at 13, can run her down.
 - **Unload at a port with a blue beam**: the two farthest from the island it came from take it, and the crew that has it picks which. Nobody is told which two until the treasure is aboard a ship, and then they are ringed in blue on everyone's chart. Stop alongside the pier and lie there for eight seconds. Leave early and it starts again.
-- **You have to run it back.** Open the chest and the treasure is on you, not your ship: get to the pier and press F. B does not work on land, and in the water it only works beside your ship while you have the treasure. If you are cut down on the way, it goes back to its chest. Until it is aboard, nobody can sail off with it.
+- **You have to run it back.** Press F to open the chest, carry the treasure back to the pier and press B when your ship is alongside. If you swim with treasure, B only works close to your ship. If you are cut down on the way, it goes back to its chest. Until it is aboard, nobody can sail off with it.
 - While the whole crew is ashore fetching the chest, the ship cannot be touched, for up to 45 seconds once it is open. A shipmate left aboard can be fought. After that you have six safe seconds from stepping back aboard.
 - Everyone starts at Port Meridian. No gun fires for the first 15 seconds, so get clear of the pier.
 - **Bank a treasure and you keep its power until the race ends**, even if you lose your ship. While it is only in your hold you can use it too, but it goes if the treasure does. Each power needs time before you can use it again: 30 seconds for powder kegs, the ram and a broadside of chain or heated shot, 42 for the horn and 48 for the Kraken Bell. In between, your guns fire round shot. The same waits apply when you sail alone.
@@ -53,12 +53,15 @@ Gold and experience open 42 things in the dockyard's Stores: hats, coats, blades
 | W / S | More or less sail |
 | Q / E | Haul the yards (manual sailing) |
 | T | Switch between assisted and manual sailing |
-| G | Leave the wheel for the guns, or go back |
-| P | Man the pump: puts out fires, and mends the hull very slowly, while you stay at it |
+| F | Take or leave the helm |
+| G | Take or leave the guns |
+| L | Step onto the deck from any post, including at a pier |
+| P | Take or leave the pump to put out fires and mend the hull |
 | Mouse, click or Space | Aim and fire (at the guns) |
+| Hold Shift at the guns | Follow one ball from your broadside. Release to return to the sight |
 | 1 / 2 / 3 | Round shot, or one broadside of chain or heated shot |
 | Z / X / C | Horn of Zephyrs, powder keg, Kraken Bell |
-| F | Go ashore, open a chest, use the wheel or guns |
+| Y | Throw grapnels at a ship alongside |
 | B | Drop anchor |
 | V | Zoom in, and again to zoom out. Holding the right mouse button works too, at the wheel or the guns |
 | M | Open or close the chart |
@@ -67,34 +70,39 @@ Gold and experience open 42 things in the dockyard's Stores: hats, coats, blades
 | N | Microphone (with friends) |
 | Esc | Pause or resume. With friends the sea carries on, and you can mute people here |
 
-You are at the wheel, the guns or the pump, never two at once. With friends aboard, one steers while others fire. Two can man the guns, one on each side. Alone at the guns, you have both sides. The rudder stays where you left it while you fire.
+Switch directly between posts with F, G and P. Press the same key again or press L to return to the deck. With friends aboard, one steers while others fire. Two can man the guns, one on each side. Alone at the guns, you have both sides. Leave the helm mid-turn and the rudder holds its exact angle while you walk the deck, fire the guns or work the pump.
 
-**At the guns**, the sight names the active side, counts down the reload and tells you which way to aim if you reach the limit. A short tally shows hull and rigging hits. A ball can hit both. If the browser blocks mouse capture, drag to aim and click to fire.
+**At the wheel**, the bow responds quickly and the stern swings out. The camera stays level and keeps the same distance and field of view through turns unless you zoom. You can see the wider white trail on the outside of the turn. Release A or D while still at the helm to centre the wheel.
 
-**On the chart**, blue squares mark the ends of piers and the wind arrow points downwind. A teal arrow shows your captain ashore or in the water. Follow the compass back to the pier with treasure. If you swim, get alongside your ship before pressing B or F to climb aboard with it.
+**At the guns**, the sight names the active side, counts down the reload and tells you which way to aim if you reach the limit. A short tally shows hull and rigging hits. A ball can hit both. Hold Shift while firing or while the ball is in flight to watch where it lands. The battle carries on in real time. The view returns just after impact, with your previous aim intact. If the browser blocks mouse capture, drag to aim and click to fire.
 
-**In the pause menu**, open the controls guide, turn off camera shake or choose **Lower 3D resolution** to ease the load on your computer. The chart and text stay sharp. The game remembers both settings. Leaving the window pauses solo play.
+**On the chart**, blue squares mark the ends of piers and the wind arrow points downwind. A teal arrow shows your captain ashore or in the water. Follow the compass back to the pier with treasure. If you swim, get alongside your ship before pressing B to climb aboard with it.
+
+**In the pause menu**, open the controls guide, disable **Camera shake and recoil** to soften gunfire and impacts, or choose **Lower 3D resolution** to ease the load on your computer. The chart and text stay sharp. The game remembers both settings. Leaving the window pauses solo play.
 
 ### On foot
 
-Press F to leave the wheel or land. To board another ship, jump. Your cutlass and your gun are out whenever you are on foot, and put away when you take a post. Pick a pistol or a sniper rifle under Character before you sail.
+Press L to walk the deck. To go ashore, head for the rail and jump onto a pier or swim to the beach. Your cutlass and your gun are out whenever you are on foot, and put away when you take a post. Pick a pistol or a sniper rifle under Character before you sail.
 
 | Key | Action |
 | --- | --- |
 | W A S D, Shift, Space | Walk, run, jump. In the water: swim, swim faster |
 | Click or E | Swing the cutlass |
 | R or right mouse | Fire the pistol: one shot, 30 metres, then a 7 second reload |
-| V, then click or R | Raise the sniper rifle's telescope, and fire: one shot, 200 metres, then an 8 second reload. V again lowers it |
-| F | Throw grapnels at a ship alongside, to hold her close for ten seconds |
-| B | Back to your own ship, from the water or another deck |
+| V or hold right mouse | Toggle the rifle scope with V or hold right mouse to aim. Click or press R to fire |
+| Wheel while aiming | Adjust the rifle scope from 4× to 12×. It starts at 8× |
+| F | Open a chest ashore |
+| B | Return to your ship from the pier, water or another deck |
 
-- **Boarding**: come alongside, run at the rail and jump across. A running jump covers about 9 metres and rises about 2. To make it easier, come within 10 metres at close to her speed and press F: grapnels pull the two ships together. If her deck is higher than yours, you catch her side and climb. Beat her captain and she strikes her colours, and leaves 1.6 times as much gold as if you had sunk her. Merchants run, so slow them with chain shot first.
-- **Sniping**: with the rifle you can hit a captain on another ship, or on a beach, from your own deck. A shot to the body takes half of a healthy captain's health and a shot to the head more, so it takes two. Hulls, masts and rocks stop the ball, sails do not. If her captain falls with nobody else aboard, the ship is lost. A computer's ship taken this way leaves her usual gold, without the extra for boarding. Computer captains do not snipe.
+- Walk into the wooden ladder on the stern side of the mainmast and keep moving to climb to the **crow’s nest**. Let go to hold a rung. After a pause, W goes up and S goes down. At the top you can move around, look out to sea or shoot with your equipped weapon. Walk through the gap in the rail to descend. You need both hands on the ladder, and other captains can shoot back. For pistol shots to or from the rigging, the 30 m limit is measured horizontally.
+- **Jump from the crow’s nest** with Space. Push off in your movement direction or look where you want to go. Hold Shift for extra distance and steer in the air with W A S D. Water landings are safe. Landing on any ship costs 12–35 HP depending on the drop, leaving at least 1 HP.
+- **Boarding** works best alongside another ship at a similar speed. Within 10 metres, press Y to throw grapnels. The compass points to the other rail while the lines pull you closer. Hold Shift as you run toward it and press Space near your own rail. A running jump covers about 9 metres and rises about 2. You keep your momentum in the air and can steer the jump. If her deck is higher than yours, you catch her side and climb. Beat her captain and she strikes her colours, and leaves 1.6 times as much gold as if you had sunk her. Merchants run, so slow them with chain shot first.
+- **Sniping** from the crow’s nest, deck or shore gives you 250 metres of range along the line of sight, including the drop from the mast. The rifle reloads in 6 seconds, or 4.8 with the Dry Powder Flask. The dot turns red when you have a clear shot at an enemy captain. A white X confirms a body hit (50 damage) and a gold X confirms a headshot (85 damage). Hulls, masts and rocks stop the ball. Sails let it through. If a captain falls with nobody else aboard, the ship is lost. A computer's ship taken this way leaves her usual gold, without the extra for boarding. Computer captains do not snipe.
 - **Overboard**: miss, or jump the rail, and you are in the water. B brings you back aboard. With treasure you must swim alongside first. You can also swim to a beach. A ship with nobody left aboard stops and waits. You cannot fight while swimming, and swimmers do not defend the hold.
 - **Ashore**: if an island's guard ship is still afloat, her captain guards the chest. Sink the ship first and the chest is free.
 - **Losing**: if nobody in your crew is left standing, the ship is lost. You are 15% poorer (8% in a race) and start again in a new ship of the same size at the edge of the chart, with your upgrades. Treasure you were carrying in a race is taken, or left floating. If a shipmate is still standing, you are back on your feet in 10 seconds.
 
-In manual sailing, turn the yards with Q and E until they lie under the gold marks on the dial. Good trim is faster than the assisted crew. Pointing into the red wedge stops the ship.
+The gold dot at the stern of the sailing dial shows which way you are steering. In manual sailing, turn the yards with Q and E until they lie under the gold marks on the dial. Good trim is faster than the assisted crew. Pointing into the red wedge stops the ship.
 
 ## Layout
 
